@@ -74,7 +74,7 @@
             <button type="button" onclick="openImportModal()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700">
               📁 ফাইল থেকে ইমপোর্ট (JSON / PDF / DOCX / Image)
             </button>
-            <button type="button" onclick="resetQuestionForm()" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">
+            <button type="button" onclick="resetQuestionForm()" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">
               ফর্ম ক্লিয়ার
             </button>
           </div>
@@ -991,189 +991,487 @@
       return combined.trim();
     }
 
+    async function extractPdfWithOCR(file) {
+      if (!window.pdfjsLib) throw new Error("PDF parser লোড হয়নি।");
+      if (!window.Tesseract) throw new Error("Tesseract OCR লোড হয়নি।");
+
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let combinedOcrText = "";
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        setImportProgress(`PDF পৃষ্ঠা ${pageNum}/${pdf.numPages} OCR স্ক্যান করা হচ্ছে...`);
+        const page = await pdf.getPage(pageNum);
+        const viewport = page.getViewport({ scale: 2.0 });
+        const canvas = document.createElement("canvas");
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        preprocessCanvasForOCR(canvas);
+
+        const { data } = await window.Tesseract.recognize(canvas, "ben+eng", {
+          tessedit_pageseg_mode: "6",
+          logger: (m) => {
+            if (m.status === "recognizing text" && typeof m.progress === "number") {
+              setImportProgress(`PDF পৃষ্ঠা ${pageNum}/${pdf.numPages} — OCR: ${Math.round(m.progress * 100)}%`);
+            }
+          }
+        });
+
+        if (data?.text && data.text.trim()) {
+          combinedOcrText += `\n\n${data.text.trim()}`;
+        }
+      }
+
+      return combinedOcrText.trim();
+    }
+
+    function preprocessCanvasForOCR(canvas) {
+      try {
+        const ctx = canvas.getContext("2d");
+        if (!ctx || !canvas.width || !canvas.height) return;
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imgData.data;
+        // Gentle grayscale contrast enhancement without clipping Bangla matras or juktakkhor
+        for (let i = 0; i < data.length; i += 4) {
+          const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+          const boosted = gray > 235 ? 255 : Math.max(0, Math.min(255, (gray - 128) * 1.15 + 128));
+          data[i] = boosted;
+          data[i + 1] = boosted;
+          data[i + 2] = boosted;
+        }
+        ctx.putImageData(imgData, 0, 0);
+      } catch (err) {
+        console.warn("OCR canvas preprocessing skipped:", err);
+      }
+    }
+
+    function isNoisyOcrLine(line) {
+      const t = String(line || "").trim();
+      if (!t) return true;
+      // Keep lines with Bangla or math/numbers intact unless almost entirely punctuation/symbols
+      const meaningfulChars = (t.match(/[\u0980-\u09FFA-Za-z0-9=+\-*/^().,:;%°√∑∏∫≤≥≠∈∉∩∪⊂⊃∅]/g) || []).length;
+      if (t.length >= 5 && meaningfulChars / t.length < 0.35) return true;
+      // Filter pure symbol/punctuation noise like "|||", "---", "___"
+      if (/^[^\u0980-\u09FFA-Za-z0-9]+$/.test(t)) return true;
+      return false;
+    }
+
+    function cleanOcrMathText(rawText) {
+      const normalizedLines = String(rawText || "")
+        .replace(/\r\n/g, "\n")
+        .replace(/[“”"]/g, '"')
+        .replace(/[‘’`´]/g, "'")
+        .replace(/[—–]+/g, "-")
+        .replace(/[|¦]+/g, " ")
+        .replace(/[ \t]+/g, " ")
+        .split("\n")
+        .map((ln) => ln.trim())
+        .filter((ln) => ln && !isNoisyOcrLine(ln) && !isPaperHeaderOrInstructionText(ln));
+
+      return normalizedLines
+        .join("\n")
+        .replace(/(\S)\s*=\s*(\S)/g, "$1 = $2")
+        .replace(/\s+([,.;:!?।])/g, "$1")
+        // Separate inline numbered question starters when preceded by clause/sentence end or space after ending mark
+        .replace(/([।?!.;:\]]\s+)(?=(?:প্রশ্ন\s*[-–:]?\s*)?(?:[০-৯0-9]{1,2})\s*(?:[\.\)\।]|>|»)\s+)/g, "$1\n")
+        // Separate inline sub-questions (ক. খ. গ. ঘ.) when preceded by punctuation or existing sub-question ending
+        .replace(/([।?!.;:\]]\s+)(?=[কখগঘ][\.\)]\s+)/g, "$1\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    }
+
+    function isSectionHeadingLine(line) {
+      const t = String(line || "").trim();
+      return /^(?:[কখগঘঙচছজঝ]|১|২|৩|৪|৫|I|II|III|IV|V)\s*(?:নং\s*)?বিভাগ(?:\s*[:\-–.]|\s|$)/.test(t) ||
+        /^(?:সৃজনশীল\s*প্রশ্ন(?:\s*\(?\s*CQ\s*\)?)?|সংক্ষিপ্ত\s*(?:উত্তর\s*)?প্রশ্ন(?:\s*\(?\s*SQ\s*\)?)?)\s*[:\-–.]?$/.test(t);
+    }
+
+    function isShortQuestionSectionHeading(line) {
+      const t = String(line || "").trim();
+      return /(?:সংক্ষিপ্ত\s*(?:প্রশ্ন|উত্তর)|অতি\s*সংক্ষিপ্ত|এক\s*কথায়|শূন্যস্থান|সঠিক\s*উত্তর|টীকা|পার্থক্য\s*লিখ|SQ\b)/i.test(t);
+    }
+
+    function isPaperHeaderOrInstructionText(text) {
+      const t = String(text || "").trim();
+      if (!t || t.length < 4) return true;
+      if (/^(?:এবং|ও|বা|যেখানে|হলে|যদি|করে|কর)\s*$/.test(t)) {
+        return true;
+      }
+      if (/^(?:দ্রষ্টব্য|নোট|পূর্ণমান|সময়|বিষয়\s*কোড|ক্যাডেট\s*কলেজ|ক্যান্টনমেন্ট\s*পাবলিক\s*স্কুল|স্কুল\s*এন্ড\s*কলেজ|অর্ধবার্ষিক|বার্ষিক|প্রাক\s*নির্বাচনী|নির্বাচনী)/i.test(t)) {
+        return true;
+      }
+      if (/(?:বিষয়\s*কোড|পূর্ণমান\s*[:ঃ]|ক্যান্টনমেন্ট\s*পাবলিক\s*স্কুল\s*এন্ড\s*কলেজ|বিভাগ\s*হতে|হতে\s*(?:একটি|দুইটি|তিনটি|চারটি|পাঁচটি|ছয়টি|সাতটি)|প্রশ্নের\s*(?:উত্তর\s*)?দাও|ডান\s*পাশের\s*সংখ্যা\s*প্রশ্নের\s*পূর্ণমান)/.test(t)) {
+        return true;
+      }
+      return false;
+    }
+
+    function splitInlineSectionDivisions(text) {
+      // Break inline "ক বিভাগ...", "খ বিভাগ...", "গ বিভাগ..." into separate lines so they don't get swallowed into sub-questions
+      return String(text || "").replace(
+        /(?!^)\s+((?:[কখগঘঙচছজঝ]|১|২|৩|৪|৫)\s*(?:নং\s*)?বিভাগ(?:\s*[:\-–.]|\s))/g,
+        "\n$1"
+      );
+    }
+
+    function stripSectionDivisionsFromText(text) {
+      return String(text || "")
+        .split("\n")
+        .filter((ln) => !isSectionHeadingLine(ln))
+        .join("\n")
+        .replace(/(?:^|\s+)(?:[কখগঘঙচছজঝ]|১|২|৩|৪|৫)\s*(?:নং\s*)?বিভাগ(?:\s*[:\-–.]\s*[^\n]+)?/g, " ")
+        .replace(/[ \t]+/g, " ")
+        .trim();
+    }
+
+    function cleanSubQuestionBody(rawBody) {
+      return stripSectionDivisionsFromText(splitInlineSectionDivisions(rawBody))
+        .split("\n")
+        .filter((ln) => !isSectionHeadingLine(ln) && !isPaperHeaderOrInstructionText(ln) && !isNoisyOcrLine(ln))
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function splitSubQuestionsFromBlock(block) {
+      const cleanedBlock = stripSectionDivisionsFromText(splitInlineSectionDivisions(block));
+      // Split on ক. / খ. / গ. / ঘ. only when at start, after newline, or after punctuation + space
+      const normalized = cleanedBlock.replace(/(^|\n|([।?!.;:\]]\s+))([কখগঘ])[\.\)]\s+/g, function (_, prefix, punctSpace, letter) {
+        return (prefix || "") + "\n" + letter + ". ";
+      });
+
+      const kaMatch = normalized.match(/(?:^|\n)\s*ক[\.\)]\s*([\s\S]*?)(?=(?:\n\s*(?:খ|গ|ঘ)[\.\)]\s*)|$)/);
+      const khaMatch = normalized.match(/(?:^|\n)\s*খ[\.\)]\s*([\s\S]*?)(?=(?:\n\s*(?:গ|ঘ)[\.\)]\s*)|$)/);
+      const gaMatch = normalized.match(/(?:^|\n)\s*গ[\.\)]\s*([\s\S]*?)(?=(?:\n\s*ঘ[\.\)]\s*)|$)/);
+      const ghaMatch = normalized.match(/(?:^|\n)\s*ঘ[\.\)]\s*([\s\S]*?)(?=(?:\n\s*(?:ক|খ|গ|ঘ)[\.\)]\s*)|$)/);
+
+      const ka = kaMatch ? cleanSubQuestionBody(kaMatch[1]) : "";
+      const kha = khaMatch ? cleanSubQuestionBody(khaMatch[1]) : "";
+      const ga = gaMatch ? cleanSubQuestionBody(gaMatch[1]) : "";
+      const gha = ghaMatch ? cleanSubQuestionBody(ghaMatch[1]) : "";
+
+      const hasSubQ = Boolean(ka || kha || ga || gha);
+      const stemPart = normalized.split(/(?:^|\n)\s*[কখগঘ][\.\)]\s*/)[0] || normalized;
+      const cleanStem = stemPart
+        .split("\n")
+        .filter((ln) => !isSectionHeadingLine(ln) && !isPaperHeaderOrInstructionText(ln) && !isNoisyOcrLine(ln))
+        .join("\n")
+        .replace(/^(?:প্রশ্ন\s*[-–:]?\s*)?(?:[০-৯0-9]{1,2})\s*(?:[\.\)\।]|>|»)\s*/, "")
+        .trim();
+
+      return {
+        hasSubQ,
+        stem: cleanStem,
+        ka,
+        kha,
+        ga,
+        gha
+      };
+    }
+
+    function parsePlainTextToQuestions(rawText, impMode, meta) {
+      const cleaned = cleanOcrMathText(rawText);
+      if (!cleaned) return [];
+
+      // Split into candidate blocks by numbered question markers at start of lines
+      const lines = cleaned.split("\n");
+      const blocks = [];
+      let currentBlock = "";
+      let inShortSection = false;
+      let currentSectionName = "";
+
+      const pushCurrentBlock = () => {
+        const trimmed = currentBlock.trim();
+        if (!trimmed) {
+          currentBlock = "";
+          return;
+        }
+        if (!isPaperHeaderOrInstructionText(trimmed) && !isNoisyOcrLine(trimmed)) {
+          blocks.push({
+            text: trimmed,
+            isShortSection: inShortSection,
+            sectionName: currentSectionName
+          });
+        }
+        currentBlock = "";
+      };
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+
+        if (isSectionHeadingLine(line)) {
+          pushCurrentBlock();
+          currentSectionName = line.replace(/[:\-–.]+$/g, "").trim();
+          if (isShortQuestionSectionHeading(line)) {
+            inShortSection = true;
+          } else if (/সৃজনশীল|CQ\b/i.test(line)) {
+            inShortSection = false;
+          }
+          continue;
+        }
+
+        if (isShortQuestionSectionHeading(line) && line.length < 80) {
+          pushCurrentBlock();
+          inShortSection = true;
+          currentSectionName = line;
+          continue;
+        }
+
+        const isNewQuestionStart =
+          /^(?:প্রশ্ন\s*[-–:]?\s*)?(?:[০-৯0-9]{1,2})\s*(?:[\.\)\।]|>|»)\s+\S/.test(line) &&
+          !/^(?:[০-৯0-9]{1,2})\s*(?:[\.\)\।])\s*(?:বিভাগ|পৃষ্ঠা|অধ্যায়)/.test(line);
+
+        if (isNewQuestionStart && currentBlock.trim()) {
+          pushCurrentBlock();
+        }
+
+        currentBlock += (currentBlock ? "\n" : "") + line;
+      }
+      pushCurrentBlock();
+
+      const results = [];
+      blocks.forEach((blk, idx) => {
+        const parsedCQ = splitSubQuestionsFromBlock(blk.text);
+        const looksLikeSQ =
+          impMode === "SQ" ||
+          (impMode === "AUTO" &&
+            !parsedCQ.hasSubQ &&
+            (blk.isShortSection ||
+              /(?:সংক্ষিপ্ত|এক\s*কথায়|শূন্যস্থান|সঠিক\s*উত্তর|কাকে\s*বলে\??|সংজ্ঞা\s*দাও|পার্থক্য\s*লিখ)/.test(blk.text) ||
+              (parsedCQ.stem.length > 0 && parsedCQ.stem.length <= 160 && !/[?।]\s*[^?।]{120,}/.test(parsedCQ.stem))));
+
+        const effectiveType = impMode === "CQ" ? "CQ" : (looksLikeSQ ? "SQ" : "CQ");
+
+        if (effectiveType === "SQ") {
+          const sqText = stripSectionDivisionsFromText(parsedCQ.stem || blk.text)
+            .replace(/^(?:প্রশ্ন\s*[-–:]?\s*)?(?:[০-৯0-9]{1,2})\s*(?:[\.\)\।]|>|»)\s*/, "")
+            .trim();
+          if (!sqText || isPaperHeaderOrInstructionText(sqText) || isNoisyOcrLine(sqText)) return;
+          results.push(
+            normalizeExtractedQuestion(
+              {
+                type: "SQ",
+                question: sqText,
+                stem: "",
+                marks: 2,
+                section: meta.section || blk.sectionName || ""
+              },
+              idx,
+              impMode,
+              meta
+            )
+          );
+        } else {
+          if (!parsedCQ.stem && !parsedCQ.ka && !parsedCQ.kha && !parsedCQ.ga && !parsedCQ.gha) return;
+          results.push(
+            normalizeExtractedQuestion(
+              {
+                type: "CQ",
+                stem: parsedCQ.stem,
+                question: parsedCQ.stem,
+                ka: parsedCQ.ka,
+                kha: parsedCQ.kha,
+                ga: parsedCQ.ga,
+                gha: parsedCQ.gha,
+                marks: 10,
+                section: meta.section || blk.sectionName || ""
+              },
+              idx,
+              impMode,
+              meta
+            )
+          );
+        }
+      });
+
+      return results;
+    }
+
     async function extractImageWithOCR(file) {
       if (!window.Tesseract) throw new Error("Tesseract OCR লোড হয়নি।");
-      setImportProgress("ব্রাউজার OCR দিয়ে ছবি থেকে টেক্সট স্ক্যান করা হচ্ছে...");
-      const { data } = await window.Tesseract.recognize(file, "ben+eng", {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("ছবি ফাইল পড়তে ব্যর্থ হয়েছে।"));
+        reader.readAsDataURL(file);
+      });
+
+      const img = await new Promise((resolve, reject) => {
+        const imageEl = new Image();
+        imageEl.onload = () => resolve(imageEl);
+        imageEl.onerror = () => reject(new Error("ছবি লোড করা যায়নি।"));
+        imageEl.src = dataUrl;
+      });
+
+      const canvas = document.createElement("canvas");
+      const scale = Math.min(2.2, Math.max(1.5, 1600 / Math.max(img.width || 1, img.height || 1)));
+      canvas.width = Math.max(1, Math.round((img.width || 800) * scale));
+      canvas.height = Math.max(1, Math.round((img.height || 600) * scale));
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      preprocessCanvasForOCR(canvas);
+
+      setImportProgress("ছবি থেকে OCR টেক্সট পড়া হচ্ছে...");
+      const { data } = await window.Tesseract.recognize(canvas, "ben+eng", {
+        tessedit_pageseg_mode: "6",
         logger: (m) => {
           if (m.status === "recognizing text" && typeof m.progress === "number") {
-            setImportProgress(`OCR প্রগতি: ${Math.round(m.progress * 100)}%`);
+            setImportProgress(`ছবি OCR হচ্ছে: ${Math.round(m.progress * 100)}%`);
           }
         }
       });
+
       return String(data?.text || "").trim();
     }
 
-    function parsePlainTextFallback(rawText, impMode) {
-      const blocks = rawText
-        .split(/\n\s*\n+/)
-        .map((b) => b.trim())
-        .filter(Boolean);
-
-      return blocks.map((block) => {
-        const kaMatch = block.match(/(?:^|\n)\s*(?:ক[\.\)]\s*|a[\.\)]\s*)([^\n]+)/i);
-        const khaMatch = block.match(/(?:^|\n)\s*(?:খ[\.\)]\s*|b[\.\)]\s*)([^\n]+)/i);
-        const gaMatch = block.match(/(?:^|\n)\s*(?:গ[\.\)]\s*|c[\.\)]\s*)([^\n]+)/i);
-        const ghaMatch = block.match(/(?:^|\n)\s*(?:ঘ[\.\)]\s*|d[\.\)]\s*)([^\n]+)/i);
-
-        const hasSubQ = Boolean(kaMatch || khaMatch || gaMatch || ghaMatch);
-        const detectedType = impMode === "CQ" || impMode === "SQ" ? impMode : (hasSubQ ? "CQ" : "SQ");
-
-        if (detectedType === "CQ") {
-          const stemPart = block.split(/(?:^|\n)\s*(?:ক[\.\)]\s*|a[\.\)]\s*)/i)[0] || block;
-          return {
-            type: "CQ",
-            stem: stemPart.trim(),
-            question: stemPart.trim(),
-            ka: kaMatch ? kaMatch[1].trim() : "",
-            kha: khaMatch ? khaMatch[1].trim() : "",
-            ga: gaMatch ? gaMatch[1].trim() : "",
-            gha: ghaMatch ? ghaMatch[1].trim() : ""
-          };
-        }
-
-        return {
-          type: "SQ",
-          question: block
-        };
-      });
-    }
-
-    async function callGeminiExtraction(file, impMode, extractedText = "") {
-      const apiKey = sanitizeApiKey(
-        localStorage.getItem(GEMINI_KEY_STORAGE) || document.getElementById("gemini-api-key-input")?.value
-      );
-      if (!apiKey) {
-        throw new Error("API অনুরোধ ব্যর্থ হয়েছে (401)। অনুগ্রহ করে Gemini API Key দিন অথবা Extraction Engine হিসেবে OCR নির্বাচন করুন।");
+    async function callGeminiExtraction(file, impMode, meta, apiKey) {
+      const cleanKey = sanitizeApiKey(apiKey);
+      if (!cleanKey) {
+        throw new Error("Gemini API Key লিখুন অথবা Extraction Engine হিসেবে Browser OCR নির্বাচন করুন।");
       }
 
-      const modeRule =
-        impMode === "CQ"
-          ? 'Extract all questions strictly as "CQ" (Creative Questions with stem/stimulus and 4 sub-questions: ka, kha, ga, gha). Do NOT treat end-of-document marks distribution tables/summaries as separate questions. Leave any missing field or sub-question empty ("") rather than inventing text.'
-          : impMode === "SQ"
-            ? 'Extract all questions strictly as "SQ" (Short Questions in the question field). Do NOT treat end-of-document marks distribution tables/summaries as separate questions. Leave any missing field or sub-question empty ("") rather than inventing text.'
-            : 'Classify each question accurately as either "CQ" (Creative Question with stem and ka, kha, ga, gha) or "SQ" (Short Question). Do NOT treat end-of-document marks distribution tables/summaries as separate questions. Leave any missing field or sub-question empty ("") rather than inventing text.';
+      const fileName = String(file.name || "").toLowerCase();
+      const mimeType = file.type || "application/octet-stream";
+      const parts = [];
 
-      const categoryRule =
-        'For "category": ONLY output "Easy", "Medium Hard", or "Hard" if explicitly stated in the source text/marks breakdown; otherwise omit or leave empty so defaults apply.';
+      const systemInstruction = `You are an expert Bangla & Math question paper extractor.
+Extract questions from the provided content into a strict JSON array of objects.
+Each object should have:
+- "type": "CQ" or "SQ"
+- "category": "Easy", "Medium Hard", or "Hard"
+- "class": string (optional)
+- "subject": string (optional)
+- "chapter": string (optional)
+- "section": string (optional)
+- "marks": number
+- "stem": string (for CQ stimulus/passage; keep plain readable math like A = {x ∈ Z : -1 ≤ x ≤ 3}, A ∩ B, 3·2^n, ÷ without raw LaTeX $...$ or \\frac)
+- "question": string (for SQ or summary question)
+- "ka": string (for CQ sub-question ক)
+- "kha": string (for CQ sub-question খ)
+- "ga": string (for CQ sub-question গ)
+- "gha": string (for CQ sub-question ঘ)
 
-      const mathPreservationRule =
-        "CRITICAL MATH & NOTATION RULE: Preserve all mathematical terms, symbols, fractions, exponents, roots, subscripts, inequalities, sets, geometry notations, and equations EXACTLY as written in the source document (e.g., x^2, a/b, sqrt(x), log_2(8), theta, etc. as written in the file) so students can easily understand them. Do NOT paraphrase, simplify, or alter mathematical expressions.";
+Rules:
+- Import mode is "${impMode}".
+- Ignore school names, exam instructions, marks headers, and standalone section headers like "ক বিভাগ", "খ বিভাগ", "গ বিভাগ".
+- Separate short questions (SQ) from creative questions (CQ).
+- Return ONLY valid JSON (either an array [...] or an object {"questions": [...]}) with no markdown fences.`;
 
-      const prompt = `${modeRule} ${categoryRule} ${mathPreservationRule} Return ONLY a valid JSON array of objects with keys: class, subject, chapter, topic, section, type, category, question, marks, stem, ka, kha, ga, gha.`;
-
-      const parts = [{ text: prompt }];
-
-      if (extractedText && extractedText.trim().length > 0) {
-        parts.push({ text: `Source Content:\n${extractedText.slice(0, 60000)}` });
+      if (fileName.endsWith(".docx") || mimeType.includes("wordprocessingml")) {
+        const docText = await extractDocxText(file);
+        parts.push({ text: `${systemInstruction}\n\nDocument Text:\n${docText}` });
+      } else if (fileName.endsWith(".pdf") || mimeType === "application/pdf") {
+        let pdfText = "";
+        try {
+          pdfText = await extractPdfText(file);
+        } catch (e) {
+          pdfText = "";
+        }
+        const compactText = pdfText.replace(/---\s*Page\s*\d+\s*---/g, "").trim();
+        if (compactText.length >= 60) {
+          parts.push({ text: `${systemInstruction}\n\nPDF Text:\n${pdfText}` });
+        } else {
+          const base64Data = await fileToBase64(file);
+          parts.push({ text: systemInstruction });
+          parts.push({
+            inlineData: {
+              mimeType: "application/pdf",
+              data: base64Data
+            }
+          });
+        }
       } else {
         const base64Data = await fileToBase64(file);
-        const fallbackMime = file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg";
+        const safeMime = mimeType.startsWith("image/") ? mimeType : "image/png";
+        parts.push({ text: systemInstruction });
         parts.push({
           inlineData: {
-            mimeType: file.type || fallbackMime,
+            mimeType: safeMime,
             data: base64Data
           }
         });
       }
 
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts }],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: "application/json"
-          }
-        })
-      });
+      const modelsToTry = ["gemini-3.8-flash", "gemini-2.5-flash"];
+      let lastErrorMessage = "Gemini API অনুরোধ ব্যর্থ হয়েছে।";
 
-      if (!response.ok) {
-        let detail = "";
-        try {
-          const errJson = await response.json();
-          detail = errJson?.error?.message ? `\nকারণ: ${errJson.error.message}` : "";
-        } catch (_) {}
-        throw new Error(`API অনুরোধ ব্যর্থ হয়েছে (${response.status})।${detail}`);
-      }
+      for (const modelName of modelsToTry) {
+        let attempt = 0;
+        const maxRetries = 2;
 
-      const data = await response.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
-      const cleanJson = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-      const parsed = JSON.parse(cleanJson);
-      if (!Array.isArray(parsed)) {
-        throw new Error("AI থেকে বৈধ প্রশ্ন তালিকা পাওয়া যায়নি।");
-      }
-      return parsed;
-    }
-
-    async function parseQuestionsFromFile(file, impMode, engine, meta) {
-      const fileNameLower = file.name.toLowerCase();
-      const isJson = fileNameLower.endsWith(".json") || file.type === "application/json";
-      const isDocx = fileNameLower.endsWith(".docx");
-      const isPdf = fileNameLower.endsWith(".pdf") || file.type === "application/pdf";
-      const isImage = file.type.startsWith("image/") || /\.(png|jpe?g|webp)$/i.test(fileNameLower);
-
-      let rawItems = [];
-
-      if (isJson) {
-        setImportProgress("JSON ফাইল পড়া হচ্ছে...");
-        const raw = JSON.parse(await file.text());
-        const arr = Array.isArray(raw) ? raw : (Array.isArray(raw?.questions) ? raw.questions : []);
-        if (!arr.length) throw new Error("JSON ফাইলে কোনো প্রশ্ন পাওয়া যায়নি।");
-        rawItems = arr.filter((item) => impMode === "AUTO" || !item.type || item.type === impMode);
-      } else if (engine === "OCR") {
-        let ocrText = "";
-        if (isImage) {
-          ocrText = await extractImageWithOCR(file);
-        } else if (isPdf) {
-          setImportProgress("PDF থেকে টেক্সট বের করা হচ্ছে...");
-          ocrText = await extractPdfText(file);
-        } else if (isDocx) {
-          setImportProgress("DOCX থেকে টেক্সট বের করা হচ্ছে...");
-          ocrText = await extractDocxText(file);
-        } else {
-          ocrText = await file.text();
-        }
-
-        if (!ocrText.trim()) {
-          throw new Error("ফাইল থেকে কোনো টেক্সট পড়া যায়নি।");
-        }
-        setImportProgress("টেক্সট থেকে প্রশ্ন আলাদা করা হচ্ছে...");
-        rawItems = parsePlainTextFallback(ocrText, impMode);
-      } else {
-        if (isDocx) {
-          setImportProgress("DOCX ফাইল থেকে টেক্সট বের করে AI-তে পাঠানো হচ্ছে...");
-          const docxText = await extractDocxText(file);
-          rawItems = await callGeminiExtraction(file, impMode, docxText);
-        } else if (isPdf) {
-          setImportProgress("PDF ফাইল পড়া হচ্ছে...");
-          let pdfText = "";
+        while (attempt <= maxRetries) {
           try {
-            pdfText = await extractPdfText(file);
-          } catch (_) {}
-          const cleanedText = pdfText.replace(/---\s*Page\s*\d+\s*---/g, "").trim();
-          setImportProgress("AI দিয়ে PDF বিশ্লেষণ করা হচ্ছে...");
-          rawItems = await callGeminiExtraction(file, impMode, cleanedText.length > 20 ? pdfText : "");
-        } else if (isImage) {
-          setImportProgress("ছবি থেকে প্রশ্ন বিশ্লেষণ করা হচ্ছে...");
-          rawItems = await callGeminiExtraction(file, impMode, "");
-        } else {
-          const textContent = await file.text();
-          rawItems = await callGeminiExtraction(file, impMode, textContent);
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
+            const response = await fetch(endpoint, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-goog-api-key": cleanKey
+              },
+              body: JSON.stringify({
+                contents: [{ role: "user", parts }]
+              })
+            });
+
+            const data = await response.json().catch(() => ({}));
+
+            if (response.ok) {
+              const rawText = (data?.candidates?.[0]?.content?.parts || [])
+                .map((p) => p.text || "")
+                .join("\n")
+                .trim();
+
+              const jsonMatch = rawText.match(/\[[\s\S]*\]|\{[\s\S]*\}/);
+              if (!jsonMatch) {
+                throw new Error("Gemini থেকে বৈধ JSON পাওয়া যায়নি।");
+              }
+
+              const parsed = JSON.parse(jsonMatch[0]);
+              const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.questions) ? parsed.questions : []);
+              return list.map((item, idx) => normalizeExtractedQuestion(item, idx, impMode, meta));
+            }
+
+            const apiReason = data?.error?.message || response.statusText || "Unknown error";
+            lastErrorMessage = `API অনুরোধ ব্যর্থ হয়েছে (${response.status})।\nকারণ: ${apiReason}`;
+
+            if ((response.status === 503 || response.status === 429) && attempt < maxRetries) {
+              attempt += 1;
+              const waitMs = 900 * Math.pow(2, attempt - 1);
+              setImportProgress(`সার্ভারে চাপ থাকায় ${attempt} নম্বর পুনঃচেষ্টা করা হচ্ছে (${modelName})...`);
+              await new Promise((r) => setTimeout(r, waitMs));
+              continue;
+            }
+
+            if (response.status === 404 || response.status === 503 || response.status === 429) {
+              break;
+            }
+
+            throw new Error(lastErrorMessage);
+          } catch (err) {
+            if (err.message && err.message.startsWith("API অনুরোধ ব্যর্থ হয়েছে")) {
+              lastErrorMessage = err.message;
+              if (err.message.includes("(400)") || err.message.includes("(401)") || err.message.includes("(403)")) {
+                throw err;
+              }
+            } else {
+              lastErrorMessage = err.message || lastErrorMessage;
+            }
+            break;
+          }
         }
       }
 
-      if (!Array.isArray(rawItems) || !rawItems.length) {
-        throw new Error("ফাইল থেকে কোনো প্রশ্ন ইমপোর্ট করা যায়নি।");
-      }
-
-      return rawItems.map((q, idx) => normalizeExtractedQuestion(q, idx, impMode, meta));
+      throw new Error(lastErrorMessage);
     }
 
-    document.getElementById("start-import-btn")?.addEventListener("click", async () => {
+    async function runFileImport() {
       const fileInput = document.getElementById("import-file-input");
       const file = fileInput?.files?.[0];
       if (!file) {
@@ -1181,45 +1479,85 @@
         return;
       }
 
-      const impMode = document.getElementById("import-mode").value;
-      const engine = document.getElementById("import-engine").value;
+      const impMode = document.getElementById("import-mode")?.value || "AUTO";
+      const engine = document.getElementById("import-engine")?.value || "AI";
+      const apiKey = sanitizeApiKey(document.getElementById("gemini-api-key-input")?.value || localStorage.getItem(GEMINI_KEY_STORAGE) || "");
       const meta = {
-        class: document.getElementById("import-meta-class").value.trim(),
-        subject: document.getElementById("import-meta-subject").value.trim(),
-        chapter: document.getElementById("import-meta-chapter").value.trim()
+        class: document.getElementById("import-meta-class")?.value.trim() || "",
+        subject: document.getElementById("import-meta-subject")?.value.trim() || "",
+        chapter: document.getElementById("import-meta-chapter")?.value.trim() || ""
       };
 
-      const btn = document.getElementById("start-import-btn");
-      btn.disabled = true;
+      const importBtn = document.getElementById("start-import-btn");
+      if (importBtn) importBtn.disabled = true;
 
       try {
-        const imported = await parseQuestionsFromFile(file, impMode, engine, meta);
-        questionBank = [...imported, ...questionBank];
-        imported.forEach((item) => selectedPaperIds.add(item.id));
+        setImportProgress("ফাইল প্রক্রিয়াকরণ শুরু হয়েছে...");
+        const fileName = String(file.name || "").toLowerCase();
+        let extracted = [];
+
+        if (fileName.endsWith(".json") || file.type === "application/json") {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.questions) ? parsed.questions : []);
+          extracted = list.map((item, idx) => normalizeExtractedQuestion(item, idx, impMode, meta));
+        } else if (engine === "AI") {
+          setImportProgress("Gemini AI দিয়ে প্রশ্ন বিশ্লেষণ করা হচ্ছে...");
+          extracted = await callGeminiExtraction(file, impMode, meta, apiKey);
+        } else {
+          let ocrText = "";
+          if (fileName.endsWith(".docx") || file.type.includes("wordprocessingml")) {
+            setImportProgress("DOCX ফাইল থেকে টেক্সট নেওয়া হচ্ছে...");
+            ocrText = await extractDocxText(file);
+          } else if (fileName.endsWith(".pdf") || file.type === "application/pdf") {
+            try {
+              ocrText = await extractPdfText(file);
+            } catch (e) {
+              ocrText = "";
+            }
+            const cleanPdf = ocrText.replace(/---\s*Page\s*\d+\s*---/g, "").trim();
+            if (cleanPdf.length < 40) {
+              ocrText = await extractPdfWithOCR(file);
+            }
+          } else {
+            ocrText = await extractImageWithOCR(file);
+          }
+
+          setImportProgress("প্রশ্নগুলো আলাদাভাবে সাজানো হচ্ছে...");
+          extracted = parsePlainTextToQuestions(ocrText, impMode, meta);
+        }
+
+        const validItems = extracted.filter((q) => q && (q.stem || q.question || q.ka || q.kha || q.ga || q.gha));
+        if (!validItems.length) {
+          setImportProgress("ফাইল থেকে কোনো বৈধ প্রশ্ন আলাদা করা যায়নি।");
+          return;
+        }
+
+        questionBank = [...validItems, ...questionBank];
+        validItems.forEach((item) => selectedPaperIds.add(item.id));
         await persistState(true);
         renderQuestionBank();
         renderPaperPreview();
         closeImportModal();
-        fileInput.value = "";
-        showBanner(`${imported.length}টি প্রশ্ন সফলভাবে ইমপোর্ট করা হয়েছে।`, "success");
+        showBanner(`${validItems.length}টি প্রশ্ন সফলভাবে প্রশ্নব্যাংকে যুক্ত হয়েছে।`, "success");
       } catch (err) {
-        console.error(err);
-        setImportProgress(err?.message || "ফাইল ইমপোর্ট করতে সমস্যা হয়েছে।");
+        console.error("Import error:", err);
+        setImportProgress(err?.message || "ইমপোর্ট করতে সমস্যা হয়েছে।");
       } finally {
-        btn.disabled = false;
+        if (importBtn) importBtn.disabled = false;
       }
-    });
+    }
 
-    // Firebase Modal Handlers
-    document.getElementById("firebaseConnectBtn")?.addEventListener("click", () => {
+    // Firebase Modal & Auth Handlers
+    function openFirebaseModal() {
+      const modal = document.getElementById("firebase-modal");
       const emailInput = document.getElementById("fb-email-input");
-      if (emailInput && !emailInput.value && CQ_ADMIN_EMAIL && !CQ_ADMIN_EMAIL.includes("YOUR_ADMIN_EMAIL")) {
+      if (emailInput && !emailInput.value && CQ_ADMIN_EMAIL && !CQ_ADMIN_EMAIL.startsWith("YOUR_")) {
         emailInput.value = CQ_ADMIN_EMAIL;
       }
-      const modal = document.getElementById("firebase-modal");
       modal.classList.remove("hidden");
       modal.classList.add("flex");
-    });
+    }
 
     window.closeFirebaseModal = function () {
       const modal = document.getElementById("firebase-modal");
@@ -1228,38 +1566,46 @@
     };
 
     window.loginFirebaseAdmin = async function () {
+      const statusText = document.getElementById("firebase-auth-status");
       if (!isFirebaseReady || !fbAuth) {
-        showBanner("Firebase কনফিগ এখনো সম্পূর্ণ সেট করা হয়নি।", "warn");
+        if (statusText) statusText.textContent = "আগে কোডের CQ_FIREBASE_CONFIG-এ সঠিক Firebase তথ্য বসান।";
         return;
       }
-      const email = (document.getElementById("fb-email-input")?.value || "").trim();
+
+      const email = document.getElementById("fb-email-input")?.value.trim() || "";
       const password = document.getElementById("fb-password-input")?.value || "";
       if (!email || !password) {
-        showBanner("ইমেইল ও পাসওয়ার্ড দিন।", "warn");
+        if (statusText) statusText.textContent = "ইমেইল এবং পাসওয়ার্ড দিন।";
         return;
       }
+
       try {
+        if (statusText) statusText.textContent = "লগইন করা হচ্ছে...";
         await signInWithEmailAndPassword(fbAuth, email, password);
+        await persistState(true);
         closeFirebaseModal();
+        showBanner("Firebase-এ লগইন ও সিঙ্ক সম্পন্ন হয়েছে।", "success");
       } catch (err) {
-        showBanner(`লগইন ব্যর্থ হয়েছে: ${err.message}`, "error");
+        console.error("Firebase login failed:", err);
+        if (statusText) statusText.textContent = `লগইন ব্যর্থ হয়েছে: ${err.message}`;
       }
     };
 
     window.logoutFirebaseAdmin = async function () {
-      if (!isFirebaseReady || !fbAuth) return;
+      if (!fbAuth) return;
       try {
         await signOut(fbAuth);
         closeFirebaseModal();
         showBanner("Firebase থেকে লগআউট করা হয়েছে।", "info");
       } catch (err) {
-        showBanner(`লগআউট করতে সমস্যা হয়েছে: ${err.message}`, "error");
+        console.error("Logout failed:", err);
       }
     };
 
-    // Initial boot
+    document.getElementById("firebaseConnectBtn")?.addEventListener("click", openFirebaseModal);
+    document.getElementById("start-import-btn")?.addEventListener("click", runFileImport);
+
     loadLocalState();
-    toggleCQFields();
     renderQuestionBank();
     renderPaperPreview();
   </script>
