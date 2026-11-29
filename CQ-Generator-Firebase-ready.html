@@ -1,213 +1,1249 @@
-<!doctype html>
-<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>প্রশ্নপত্র নির্মাতা ও প্রশ্নব্যাংক</title>
-<style>
-:root{font-family:system-ui,"Noto Sans Bengali",Arial,sans-serif;color:#172033;background:#f4f6fb}*{box-sizing:border-box}body{margin:0}header{background:#fff;border-bottom:1px solid #e5e9f2;padding:18px max(18px,calc((100% - 1200px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:21px;margin:0}header p{margin:4px 0 0;color:#64748b;font-size:13px}.status{font-size:12px;color:#0f766e;background:#ccfbf1;padding:6px 10px;border-radius:20px}main{max-width:1200px;margin:22px auto;padding:0 16px}.tabs{display:flex;gap:8px;margin-bottom:16px}.tab,button{border:0;border-radius:9px;padding:10px 14px;background:#e2e8f0;color:#1e293b;font-weight:650;cursor:pointer}.tab.active,button.primary{background:#4f46e5;color:white}button.danger{background:#fee2e2;color:#b91c1c}button.small{padding:6px 9px;font-size:12px}.panel{display:none;background:white;border:1px solid #e5e9f2;border-radius:14px;padding:18px;box-shadow:0 4px 18px #0f172a08}.panel.active{display:block}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}select[multiple]{min-height:112px;padding:7px} .hint{font-size:11px;color:#64748b;font-weight:400}label{font-size:13px;font-weight:650;color:#475569}input,select,textarea{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;background:white}textarea{min-height:80px;resize:vertical}.section-title{margin:0 0 14px;font-size:18px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.muted{color:#64748b;font-size:13px}.list{display:grid;gap:10px;margin-top:14px}.qcard{border:1px solid #e2e8f0;border-radius:10px;padding:12px}.qtop{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.tag{font-size:11px;padding:3px 7px;background:#eef2ff;color:#4338ca;border-radius:20px;margin-right:4px}.qtext{white-space:pre-wrap;line-height:1.6;margin:8px 0}.hidden{display:none!important}.paper{max-width:850px;margin:18px auto;padding:32px;background:white;border:1px solid #e2e8f0;min-height:300px;color:#111}.paperhead{text-align:center;border-bottom:1px solid #777;padding-bottom:12px;margin-bottom:14px}.paperhead h2{margin:0 0 5px}.paper-meta{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;margin:12px 0;text-align:center}.paper-q{margin:12px 0;line-height:1.65;break-inside:avoid}.paper-q .parts{padding-left:22px}.rtl{direction:rtl;text-align:right}.toast{position:fixed;right:18px;bottom:18px;background:#0f172a;color:white;padding:11px 16px;border-radius:9px;display:none;z-index:9}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.count{font-size:12px;color:#64748b}@media print{body{background:white}header,main>.tabs,#generator,#bank,.no-print,.toast{display:none!important}main{margin:0;padding:0}.panel#paper{display:block!important;border:0;padding:0}.paper{border:0;margin:0;padding:12mm;max-width:none;min-height:0}.paper-q{break-inside:avoid}}
-</style><script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-</head><body>
-<header><div><h1>প্রশ্নপত্র নির্মাতা ও প্রশ্নব্যাংক</h1><p>CQ, SQ • বাংলা / English / العربية • একাধিক বিভাগ • PDF ও Word</p></div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><a href="index.html" style="background:#4f46e5;color:white;padding:9px 13px;border-radius:9px;text-decoration:none;font-size:13px;font-weight:700">MCQ Generator ↗</a><span class="status" id="saveStatus">Local storage ready</span></div></header>
-<main><nav class="tabs no-print"><button class="tab active" data-tab="generator">প্রশ্নপত্র তৈরি</button><button class="tab" data-tab="bank">প্রশ্নব্যাংক <span id="bankCount"></span></button><button class="tab" data-tab="paper">প্রিভিউ / Export</button></nav>
-<section id="generator" class="panel active">
-<h2 class="section-title">প্রশ্নপত্রের তথ্য</h2><div class="grid">
-<div class="field"><label>প্রতিষ্ঠানের নাম</label><input id="school" value="ঘাগটিয়া চালা উচ্চ বিদ্যালয়"></div><div class="field"><label>পরীক্ষার নাম</label><input id="exam" value="অর্ধ-বার্ষিক পরীক্ষা - ২০২৬"></div><div class="field"><label>শ্রেণি</label><input id="className" value="নবম-দশম"></div><div class="field"><label>বিষয়</label><input id="subjectName" value="গণিত"></div><div class="field"><label>সময়</label><input id="examTime" value="২ ঘণ্টা ৩০ মিনিট"></div><div class="field"><label>পূর্ণমান</label><input id="fullMarks" value="৫০"></div></div>
-<div class="field"><label>নির্দেশনা</label><input id="instruction" value="[দ্রষ্টব্য: ডান পাশের সংখ্যা প্রশ্নের পূর্ণমান জ্ঞাপক। সকল প্রশ্নের উত্তর দিতে হবে।]"></div>
-<h2 class="section-title">প্রশ্ন নির্বাচন</h2><div class="grid">
-<div class="field"><label>শ্রেণি</label><select id="fClass"></select></div><div class="field"><label>বিষয়</label><select id="fSubject"></select></div><div class="field"><label>অধ্যায় (একাধিক নির্বাচন)</label><select id="fChapter" multiple aria-label="একাধিক অধ্যায় নির্বাচন"></select><span class="hint">“সব অধ্যায়” নির্বাচন করলে সব অধ্যায় থেকে প্রশ্ন আসবে। একাধিক বাছতে Ctrl / Command ব্যবহার করুন।</span></div><div class="field"><label>টপিক (একাধিক নির্বাচন)</label><select id="fTopic" multiple aria-label="একাধিক টপিক নির্বাচন"></select><span class="hint">“সব টপিক” নির্বাচন করলে সব টপিক থেকে প্রশ্ন আসবে। একাধিক বাছতে Ctrl / Command ব্যবহার করুন।</span></div><div class="field"><label>প্রশ্নের ধরন</label><select id="fType"><option value="ALL">CQ + SQ</option><option>CQ</option><option>SQ</option></select></div><div class="field"><label>কঠিনতার স্তর</label><select id="fCategory"><option value="ALL">সব</option><option>Easy</option><option>Medium Hard</option><option>Hard</option></select></div><div class="field"><label>CQ সংখ্যা</label><input id="cqCount" type="number" min="0" value="2"></div><div class="field"><label>SQ সংখ্যা</label><input id="sqCount" type="number" min="0" value="3"></div><div class="field"><label>SQ প্রতি প্রশ্নের নম্বর</label><input id="sqPaperMarks" type="number" min="1" value="2"></div><div class="field"><label>CQ ক নম্বর</label><input id="cqKaMarks" type="number" min="0" value="1"></div><div class="field"><label>CQ খ নম্বর</label><input id="cqKhaMarks" type="number" min="0" value="2"></div><div class="field"><label>CQ গ নম্বর</label><input id="cqGaMarks" type="number" min="0" value="3"></div><div class="field"><label>CQ ঘ নম্বর</label><input id="cqGhaMarks" type="number" min="0" value="4"></div></div>
-<div class="actions"><button class="primary" id="generate">প্রশ্নপত্র তৈরি করুন</button><button id="clearPaper">প্রশ্নপত্র খালি করুন</button><span class="muted" id="poolInfo"></span></div><div id="selectedList" class="list"></div></section>
-<section id="bank" class="panel"><div class="toolbar"><h2 class="section-title">প্রশ্নব্যাংক</h2><div class="actions"><button id="firebaseConnectBtn">Firebase সংযোগ</button><button class="primary" id="addQuestion">+ নতুন প্রশ্ন যোগ করুন</button></div></div>
-<div class="grid"><div class="field"><label>খুঁজুন</label><input id="search" placeholder="প্রশ্ন, বিষয়, অধ্যায়..."></div><div class="field"><label>ধরন</label><select id="bankType"><option value="ALL">সব</option><option>CQ</option><option>SQ</option></select></div><div class="field"><label>বিষয়</label><select id="bankSubject"><option value="ALL">সব বিষয়</option></select></div></div><div class="toolbar"><span class="count" id="filteredCount"></span><div class="actions"><button id="exportJson">JSON Backup</button><label class="tab" for="importJson">JSON Import</label><input class="hidden" id="importJson" type="file" accept="application/json"></div></div><div id="bankList" class="list"></div></section>
-<section id="paper" class="panel"><div class="toolbar no-print"><h2 class="section-title">প্রশ্নপত্র প্রিভিউ</h2><div class="actions"><select id="language" aria-label="Language"><option value="bn">বাংলা</option><option value="en">English</option><option value="ar">العربية</option></select><button class="primary" id="print">Print / PDF</button><button id="word">Word Export</button></div></div><div class="paper" id="paperView"></div></section>
-</main><div class="toast" id="toast"></div>
-<dialog id="editor"><form method="dialog" id="questionForm"><div class="toolbar"><h2 id="editorTitle">নতুন প্রশ্ন যোগ করুন</h2><button value="cancel" class="small">✕</button></div><input type="hidden" id="editId"><div class="grid"><div class="field"><label>শ্রেণি</label><input id="qClass" required value="নবম-দশম"></div><div class="field"><label>বিষয়</label><input id="qSubject" required></div><div class="field"><label>অধ্যায়</label><input id="qChapter"></div><div class="field"><label>টপিক</label><input id="qTopic"></div><div class="field"><label>বিভাগ / Section</label><input id="qSection"></div><div class="field"><label>ধরন</label><select id="qType"><option>CQ</option><option>SQ</option></select></div><div class="field"><label>কঠিনতা</label><select id="qCategory"><option>Easy</option><option>Medium Hard</option><option>Hard</option></select></div></div><div id="sqFields"><div class="field"><label>সংক্ষিপ্ত প্রশ্ন</label><textarea id="qQuestion"></textarea></div><div class="field"><label>নম্বর</label><input id="qMarks" type="number" min="1" value="2"></div></div><div id="cqFields"><div class="field"><label>উদ্দীপক / Stem</label><textarea id="qStem"></textarea></div><div class="grid"><div class="field"><label>ক</label><textarea id="qKa"></textarea></div><div class="field"><label>খ</label><textarea id="qKha"></textarea></div><div class="field"><label>গ</label><textarea id="qGa"></textarea></div><div class="field"><label>ঘ</label><textarea id="qGha"></textarea></div></div></div><div class="actions"><button class="primary" id="saveQuestion" value="save">সংরক্ষণ করুন</button><button value="cancel">বাতিল</button></div></form></dialog>
-<script>
-const STORAGE_KEY='bd_cq_sq_question_bank_v2';
-const SAMPLE_QUESTIONS=[{"id": "q_101", "class": "নবম-দশম", "subject": "গণিত", "chapter": "৩য় অধ্যায়: বীজগাণিতিক রাশি", "topic": "মান নির্ণয়", "section": "ক-বিভাগ (বীজগণিত)", "type": "CQ", "category": "Easy", "stem": "$x^2 - 3x + 1 = 0$ একটি বীজগাণিতিক সমীকরণ, যেখানে $x > 0$।", "ka": "$x + \\frac{1}{x}$ এর মান নির্ণয় কর।", "kha": "$x^2 + \\frac{1}{x^2}$ এর মান বের কর।", "ga": "$x^3 + \\frac{1}{x^3}$ এর মান নির্ণয় কর।", "gha": "প্রমাণ কর যে, $x^5 + \\frac{1}{x^5} = 123$।"}, {"id": "q_102", "class": "নবম-দশম", "subject": "গণিত", "chapter": "৩য় অধ্যায়: বীজগাণিতিক রাশি", "topic": "উৎপাদকে বিশ্লেষণ", "section": "ক-বিভাগ (বীজগণিত)", "type": "CQ", "category": "Medium Hard", "stem": "$P(x) = x^3 - 6x^2 + 11x - 6$ এবং $Q = a^4 + a^2b^2 + b^4$ দুইটি বীজগাণিতিক রাশি।", "ka": "$4a^2 - 12ab + 9b^2 - 16c^2$ কে উৎপাদকে বিশ্লেষণ কর।", "kha": "$Q$ রাশিটিকে উৎপাদকে বিশ্লেষণ কর।", "ga": "ভাগশেষ উপপাদ্যের সাহায্যে $P(x)$ কে উৎপাদকে বিশ্লেষণ কর।", "gha": "যদি $a^2 + ab + b^2 = 4$ এবং $Q = 8$ হয়, তবে $a^2 + b^2$ এর মান নির্ণয় কর।"}, {"id": "q_103", "class": "নবম-দশম", "subject": "গণিত", "chapter": "৩য় অধ্যায়: বীজগাণিতিক রাশি", "topic": "মান নির্ণয়", "section": "ক-বিভাগ (বীজগণিত)", "type": "CQ", "category": "Hard", "stem": "$y = \\sqrt{5} + \\sqrt{4}$ এবং $p + q + r = m$, $p^2 + q^2 + r^2 = n$, $p^3 + q^3 = s^3$।", "ka": "$\\frac{1}{y}$ এর মান নির্ণয় কর।", "kha": "$y^3 - \\frac{1}{y^3}$ এর মান নির্ণয় কর।", "ga": "দেখাও যে, $y\\sqrt{y} + \\frac{1}{y\\sqrt{y}} = 34\\sqrt{5}$।", "gha": "যদি $r = 0$ হয়, তবে দেখাও যে, $m^3 + 2s^3 = 3mn$।"}, {"id": "q_104", "class": "নবম-দশম", "subject": "গণিত", "chapter": "৩য় অধ্যায়: বীজগাণিতিক রাশি", "topic": "মান নির্ণয়", "section": "ক-বিভাগ (বীজগণিত)", "type": "SQ", "category": "Easy", "question": "$a + b = 7$ এবং $ab = 10$ হলে, $a^2 + b^2$ এর মান কত?", "marks": 2}, {"id": "q_105", "class": "নবম-দশম", "subject": "গণিত", "chapter": "৮ম অধ্যায়: বৃত্ত", "topic": "বৃত্তস্থ ও কেন্দ্রস্থ কোণ", "section": "খ-বিভাগ (জ্যামিতি)", "type": "CQ", "category": "Medium Hard", "stem": "$O$ কেন্দ্রবিশিষ্ট $ABC$ বৃত্তে $AB$ ও $CD$ দুইটি জ্যা বৃত্তের অভ্যন্তরস্থ $E$ বিন্দুতে ছেদ করেছে।", "ka": "বৃত্তের উপচাপের সংজ্ঞা দাও।", "kha": "প্রমাণ কর যে, বৃত্তের কেন্দ্র থেকে ব্যাস ভিন্ন কোনো জ্যা এর ওপর অঙ্কিত লম্ব ঐ জ্যাকে সমদ্বিখণ্ডিত করে।", "ga": "প্রমাণ কর যে, $\\angle AEC = \\frac{1}{2}(\\angle AOC + \\angle BOD)$।", "gha": "যদি $AB$ ও $CD$ পরস্পর লম্ব হয়, তবে প্রমাণ কর যে, $\\angle AOD + \\angle BOC = 180^\\circ$।"}, {"id": "q_106", "class": "নবম-দশম", "subject": "গণিত", "chapter": "৮ম অধ্যায়: বৃত্ত", "topic": "স্পর্শক সংক্রান্ত উপপাদ্য", "section": "খ-বিভাগ (জ্যামিতি)", "type": "CQ", "category": "Hard", "stem": "$O$ কেন্দ্রবিশিষ্ট কোনো বৃত্তের বহিঃস্থ বিন্দু $P$ থেকে বৃত্তে $PA$ ও $PB$ দুইটি স্পর্শক টানা হলো।", "ka": "বৃত্তের ছেদক কাকে বলে?", "kha": "দেখাও যে, বৃত্তের কোনো বিন্দুতে অঙ্কিত স্পর্শক স্পর্শবিন্দুগামী ব্যাসার্ধের ওপর লম্ব।", "ga": "প্রমাণ কর যে, $PA = PB$।", "gha": "প্রমাণ কর যে, $OP$ সরলরেখা স্পর্শ জ্যা $AB$ এর লম্বদ্বিখণ্ডক।"}, {"id": "q_107", "class": "নবম-দশম", "subject": "গণিত", "chapter": "৯ম অধ্যায়: ত্রিকোণমিতিক অনুপাত", "topic": "ত্রিকোণমিতিক অভেদাবলি", "section": "গ-বিভাগ (ত্রিকোণমিতি)", "type": "CQ", "category": "Easy", "stem": "$\\triangle ABC$ সমকোণী ত্রিভুজের $\\angle B = 90^\\circ$ এবং $\\tan A = \\frac{3}{4}$।", "ka": "$AC$ বাহুর দৈর্ঘ্য নির্ণয় কর।", "kha": "$\\sin A + \\cos A$ এর মান নির্ণয় কর।", "ga": "প্রমাণ কর যে, $\\sec^2 A - \\tan^2 A = 1$।", "gha": "যদি $\\angle C = \\theta$ হয়, তবে $\\frac{\\sin\\theta + \\cos\\theta}{\\sin\\theta - \\cos\\theta}$ এর মান নির্ণয় কর।"}, {"id": "q_108", "class": "নবম-দশম", "subject": "গণিত", "chapter": "৯ম অধ্যায়: ত্রিকোণমিতিক অনুপাত", "topic": "ত্রিকোণমিতিক সমীকরণ", "section": "গ-বিভাগ (ত্রিকোণমিতি)", "type": "SQ", "category": "Medium Hard", "question": "$2\\cos^2\\theta + 3\\sin\\theta - 3 = 0$ হলে, $\\theta$ এর সূক্ষ্মকোণের মান নির্ণয় কর।", "marks": 2}, {"id": "q_201", "class": "Class 9-10", "subject": "English 1st Paper", "chapter": "Unit 3: Events and Festivals", "topic": "International Mother Language Day", "section": "Section A (Reading)", "type": "CQ", "category": "Easy", "stem": "21 February is a memorable day in our national history. We observe the day every year as International Mother Language Day. The day is a national holiday. On this day, we pay tribute to the martyrs who laid down their lives to establish Bangla as a state language in undivided Pakistan in 1952.", "ka": "Why is 21 February a memorable day in our national history?", "kha": "Explain why the martyrs laid down their lives in 1952.", "ga": "How do people across the country observe 21 February every year?", "gha": "Evaluate the significance of UNESCO declaring 21 February as International Mother Language Day."}, {"id": "q_202", "class": "Class 9-10", "subject": "English 1st Paper", "chapter": "Unit 3: Events and Festivals", "topic": "Pahela Boishakh", "section": "Section B (Literature)", "type": "SQ", "category": "Medium Hard", "question": "What does Pahela Boishakh signify for the people of Bangladesh regardless of caste and creed?", "marks": 2}, {"id": "q_301", "class": "الصف التاسع", "subject": "اللغة العربية", "chapter": "الوحدة الأولى: الأخلاق الحميدة", "topic": "الصدق والأمانة", "section": "القسم الأول (النصوص)", "type": "CQ", "category": "Easy", "stem": "الصدق من أعظم الأخلاق الإسلامية التي دعا إليها القرآن الكريم والسنة النبوية، وهو طريق النجاة في الدنيا والآخرة، بينما الكذب يهدي إلى الفجور.", "ka": "ما هو أعظم الأخلاق الإسلامية حسب النص؟", "kha": "لماذا يعتبر الصدق طريق النجاة للإنسان في المجتمع؟", "ga": "اذكر ثلاثة آثار إيجابية للصدق في حياة الطالب.", "gha": "قارن بين عاقبة الصادقين وعاقبة الكاذبين في ضوء ما درست."}, {"id": "q_302", "class": "الصف التاسع", "subject": "اللغة العربية", "chapter": "الوحدة الثانية: القواعد", "topic": "المبتدأ والخبر", "section": "القسم الثاني (القواعد)", "type": "SQ", "category": "Medium Hard", "question": "عرّف المبتدأ والخبر مع ذكر مثالين مفيدين من إنشائك.", "marks": 2}];
-let bank=loadBank(), paper=[], language='bn', paperMarks={sq:2,cq:[1,2,3,4]};
-function loadBank(){try{let x=JSON.parse(localStorage.getItem(STORAGE_KEY));return Array.isArray(x)&&x.length?x:structuredClone(SAMPLE_QUESTIONS)}catch{return structuredClone(SAMPLE_QUESTIONS)}}
-function save() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(bank));
-    document.getElementById('saveStatus').textContent = 'Saved locally';
-    count();
-    saveCQCloudBank();
-}
-  // Firebase: একই project, কিন্তু CQ/SQ ডেটার জন্য সম্পূর্ণ আলাদা collection।
-const CQ_FIREBASE_CONFIG = {
-  apiKey: "PASTE_YOUR_FIREBASE_WEB_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_FIREBASE_APP_ID"
-};
-const CQ_ADMIN_EMAIL = "YOUR_ADMIN_EMAIL@example.com";
-const CQ_COLLECTION = "cq_sq_question_banks";
-const CQ_DOC_ID = "main";
-let cqDb = null, cqAuth = null, cqCloudReady = false, cqCloudBusy = false;
-
-function initCQFirebase() {
-  if (cqDb) return true;
-  if (!window.firebase || CQ_FIREBASE_CONFIG.apiKey.startsWith("PASTE_") ||
-      CQ_FIREBASE_CONFIG.projectId === "YOUR_PROJECT_ID") {
-    const st = document.getElementById("firebaseStatus");
-    if (st) st.textContent = "প্রথমে CQ_FIREBASE_CONFIG-এ নিজের Firebase Web App config বসাও।";
-    return false;
-  }
-  try {
-    if (!firebase.apps.length) firebase.initializeApp(CQ_FIREBASE_CONFIG);
-    cqAuth = firebase.auth();
-    cqDb = firebase.firestore();
-    return true;
-  } catch (e) {
-    console.error("CQ Firebase init error:", e);
-    const st = document.getElementById("firebaseStatus");
-    if (st) st.textContent = "Firebase initialize হয়নি: " + e.message;
-    return false;
-  }
-}
-async function connectCQFirebase() {
-  if (!initCQFirebase()) return;
-  try {
-    let user = cqAuth.currentUser;
-    if (!user) {
-      const email = prompt("Firebase Admin Email দিন:");
-      if (!email) return;
-      const password = prompt("Firebase Admin Password দিন:");
-      if (!password) return;
-      const cred = await cqAuth.signInWithEmailAndPassword(email.trim(), password);
-      user = cred.user;
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CQ & SQ Question Paper Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Hind Siliguri', sans-serif;
     }
-    if (CQ_ADMIN_EMAIL !== "YOUR_ADMIN_EMAIL@example.com" &&
-        (user.email || "").toLowerCase() !== CQ_ADMIN_EMAIL.toLowerCase()) {
-      await cqAuth.signOut();
-      throw new Error("এই Email-টি অনুমোদিত Admin Email নয়।");
+    .paper-sheet {
+      background: #ffffff;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
     }
-    cqCloudReady = true;
-    await loadCQCloudBank();
-    const st = document.getElementById("firebaseStatus");
-    if (st) st.textContent = "Firebase সংযুক্ত: " + (user.email || "authenticated user");
-    toast("CQ/SQ প্রশ্নব্যাংক Firebase থেকে লোড হয়েছে।");
-  } catch (e) {
-    cqCloudReady = false;
-    console.error(e);
-    const st = document.getElementById("firebaseStatus");
-    if (st) st.textContent = "সংযোগ ব্যর্থ: " + e.message;
-    toast("Firebase সংযোগ ব্যর্থ। Console ও Rules পরীক্ষা করুন।");
-  }
-}
-async function loadCQCloudBank() {
-  if (!cqDb || !cqCloudReady) return;
-  const snap = await cqDb.collection(CQ_COLLECTION).doc(CQ_DOC_ID).get();
-  if (snap.exists && Array.isArray(snap.data().questions)) {
-    bank = snap.data().questions;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(bank));
-    refreshFilters(); renderBank(); renderSelected(); renderPaper();
-    count();
-  }
-}
-async function saveCQCloudBank() {
-  if (!cqDb || !cqCloudReady || cqCloudBusy) return;
-  cqCloudBusy = true;
-  try {
-    await cqDb.collection(CQ_COLLECTION).doc(CQ_DOC_ID).set({
-      questions: bank,
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, {merge:true});
-    const st = document.getElementById("firebaseStatus");
-    if (st) st.textContent = "Firebase-এ সর্বশেষ সংরক্ষণ হয়েছে।";
-  } catch (e) {
-    console.error("CQ cloud save failed:", e);
-    const st = document.getElementById("firebaseStatus");
-    if (st) st.textContent = "Cloud save ব্যর্থ: " + e.message;
-    toast("Cloud save হয়নি; Local backup রাখা হয়েছে।");
-  } finally { cqCloudBusy = false; }
-}
-
-function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function toast(s){let t=document.getElementById('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',2400)}
-function count(){document.getElementById('bankCount').textContent='('+bank.length+')'}
-function unique(key){return [...new Set(bank.map(q=>q[key]).filter(Boolean))].sort()}
-function options(id,vals,all='সব',includeAll=true){let e=document.getElementById(id),old=e.multiple?[...e.selectedOptions].map(o=>o.value):e.value;if(e.multiple){e.innerHTML=`<option value="__ALL__">${all}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');[...e.options].forEach(o=>o.selected=old.includes(o.value));if(!old.length)e.options[0].selected=true;}else{e.innerHTML=(includeAll?`<option value="ALL">${all}</option>`:'')+vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');if(vals.includes(old))e.value=old;else if(vals.length)e.value=vals[0];}}
-function selectedValues(id){let vals=[...document.getElementById(id).selectedOptions].map(o=>o.value);return vals.includes('__ALL__')?[]:vals}
-function normalizeMulti(id){let e=document.getElementById(id),all=e.querySelector('option[value="__ALL__"]');if(!all)return;if(all.selected){[...e.options].forEach(o=>o.selected=o===all)}else if([...e.selectedOptions].some(o=>o.value!=='__ALL__'))all.selected=false;}
-function refreshFilters(){options('fClass',unique('class'),'শ্রেণি নির্বাচন করুন',false);options('fSubject',unique('subject'),'বিষয় নির্বাচন করুন',false);refreshChapterTopic();options('bankSubject',unique('subject'),'সব বিষয়',false)}
-function refreshChapterTopic(){let cls=document.getElementById('fClass').value,sub=document.getElementById('fSubject').value;let relevant=bank.filter(q=>(!cls||q.class===cls)&&(!sub||q.subject===sub));options('fChapter',[...new Set(relevant.map(q=>q.chapter).filter(Boolean))].sort(),'সব অধ্যায়');let chs=selectedValues('fChapter');let topicRows=relevant.filter(q=>!chs.length||chs.includes(q.chapter));options('fTopic',[...new Set(topicRows.map(q=>q.topic).filter(Boolean))].sort(),'সব টপিক');}
-function renderBank(){let term=document.getElementById('search').value.toLowerCase(),type=document.getElementById('bankType').value,sub=document.getElementById('bankSubject').value;let rows=bank.filter(q=>(type==='ALL'||q.type===type)&&(sub==='ALL'||q.subject===sub)&&JSON.stringify(q).toLowerCase().includes(term));document.getElementById('filteredCount').textContent=`${rows.length} / ${bank.length} টি প্রশ্ন`;document.getElementById('bankList').innerHTML=rows.map(q=>`<article class="qcard"><div class="qtop"><div><span class="tag">${esc(q.type)}</span><span class="tag">${esc(q.category)}</span><b>${esc(q.subject||'')}</b><div class="muted">${esc(q.class||'')} · ${esc(q.chapter||'')} · ${esc(q.section||'')}</div></div><div><button class="small" onclick="editQuestion('${q.id}')">Edit</button> <button class="small danger" onclick="deleteQuestion('${q.id}')">Delete</button></div></div><div class="qtext">${esc(q.type==='SQ'?q.question:q.stem)}</div></article>`).join('')||'<p class="muted">কোনো প্রশ্ন পাওয়া যায়নি।</p>';count()}
-function editQuestion(id){let q=bank.find(x=>x.id===id);if(!q)return;document.getElementById('editorTitle').textContent='প্রশ্ন সম্পাদনা';document.getElementById('editId').value=id;for(let [id,v] of Object.entries({qClass:q.class,qSubject:q.subject,qChapter:q.chapter,qTopic:q.topic,qSection:q.section,qType:q.type,qCategory:q.category,qQuestion:q.question,qMarks:q.marks||2,qStem:q.stem,qKa:q.ka,qKha:q.kha,qGa:q.ga,qGha:q.gha}))document.getElementById(id).value=v??'';toggleFields();document.getElementById('editor').showModal()}
-function deleteQuestion(id){if(confirm('এই প্রশ্নটি মুছে ফেলবেন?')){bank=bank.filter(q=>q.id!==id);save();renderBank();refreshFilters()}}
-function toggleFields(){let sq=document.getElementById('qType').value==='SQ';document.getElementById('sqFields').classList.toggle('hidden',!sq);document.getElementById('cqFields').classList.toggle('hidden',sq)}
-function makePaper(){let f=id=>document.getElementById(id).value;let cls=f('fClass'),sub=f('fSubject');if(!cls||!sub){toast('প্রথমে শ্রেণি ও বিষয় নির্বাচন করুন।');return;}let chapters=selectedValues('fChapter'),topics=selectedValues('fTopic');paperMarks={sq:Math.max(1,Number(f('sqPaperMarks'))||2),cq:[['cqKaMarks'],['cqKhaMarks'],['cqGaMarks'],['cqGhaMarks']].map(a=>Math.max(0,Number(f(a[0]))||0))};let pool=bank.filter(q=>q.class===cls&&q.subject===sub&&(!chapters.length||chapters.includes(q.chapter))&&(!topics.length||topics.includes(q.topic))&&(f('fCategory')==='ALL'||q.category===f('fCategory'))&&(f('fType')==='ALL'||q.type===f('fType')));let cq=pool.filter(q=>q.type==='CQ'),sq=pool.filter(q=>q.type==='SQ');let nc=Math.max(0,Number(f('cqCount'))||0),ns=Math.max(0,Number(f('sqCount'))||0);if(f('fType')==='CQ')ns=0;if(f('fType')==='SQ')nc=0;if(nc+ns===0){toast('CQ অথবা SQ-এর সংখ্যা অন্তত ১ দিন।');return;}if(pool.length===0){document.getElementById('poolInfo').textContent='ফিল্টার অনুযায়ী কোনো প্রশ্ন পাওয়া যায়নি।';toast('নির্বাচিত শ্রেণি, বিষয়, অধ্যায় ও টপিকে প্রশ্ন নেই। প্রশ্নব্যাংকে প্রশ্ন যোগ করুন বা ফিল্টার পরিবর্তন করুন।');return;}let pick=(a,n)=>a.sort(()=>Math.random()-.5).slice(0,n);paper=[...pick([...cq],nc),...pick([...sq],ns)];document.getElementById('poolInfo').textContent=`ফিল্টারকৃত প্রশ্ন: ${pool.length} | CQ: ${cq.length} | SQ: ${sq.length} | নির্বাচিত: ${paper.length}`;if(paper.length<nc+ns)toast(`চাহিদা অনুযায়ী প্রশ্ন নেই। ${paper.length}টি প্রশ্ন পাওয়া গেছে।`);renderSelected();renderPaper();showTab('paper')}
-function renderSelected(){document.getElementById('selectedList').innerHTML=paper.map((q,i)=>`<div class="qcard"><b>${i+1}. ${esc(q.type)} — ${esc(q.subject)}</b><div class="qtext">${esc(q.type==='SQ'?q.question:q.stem)}</div><button class="small" onclick="removePaper(${i})">বাদ দিন</button></div>`).join('')||'<p class="muted">এখনো প্রশ্ন নির্বাচন করা হয়নি।</p>'}
-function removePaper(i){paper.splice(i,1);renderSelected();renderPaper()}
-function showTab(id){document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));document.querySelectorAll('main .panel').forEach(p=>p.classList.toggle('active',p.id===id));if(id==='paper')renderPaper()}
-function renderPaper(){let en=language==='en',ar=language==='ar',cfg={school:document.getElementById('school').value,exam:document.getElementById('exam').value,cls:document.getElementById('className').value,sub:document.getElementById('subjectName').value,time:document.getElementById('examTime').value,marks:document.getElementById('fullMarks').value,inst:document.getElementById('instruction').value};let labels=en?['a.','b.','c.','d.']:ar?['أ.','ب.','ج.','د.']:['ক.','খ.','গ.','ঘ.'];let title=en?'Short Questions':'সংক্ষিপ্ত প্রশ্ন';let cqtitle=en?'Creative Questions':ar?'الأسئلة الإبداعية':'সৃজনশীল প্রশ্ন';let sqItems=paper.filter(q=>q.type==='SQ'),cqItems=paper.filter(q=>q.type==='CQ');let sqBody=sqItems.map((q,i)=>`<div class="paper-q">${i+1}. ${esc(q.question)} <span style="float:right">[${paperMarks.sq}]</span></div>`).join('');let cqTotal=paperMarks.cq.reduce((a,b)=>a+b,0);let cqBody=cqItems.map((q,i)=>`<div class="paper-q"><b>${i+1}. ${esc(q.stem||'')} <span style="float:right">[${cqTotal}]</span></b><div class="parts">${[q.ka,q.kha,q.ga,q.gha].map((v,j)=>`<div>${labels[j]} ${esc(v||'')} <span style="float:right">[${paperMarks.cq[j]}]</span></div>`).join('')}</div></div>`).join('');let cqs=cqItems.length,sqs=sqItems.length;document.getElementById('paperView').className='paper'+(ar?' rtl':'');document.getElementById('paperView').innerHTML=`<div class="paperhead"><h2>${esc(cfg.school)}</h2><b>${esc(cfg.exam)}</b></div><div class="paper-meta"><span>${en?'Class':ar?'الصف':'শ্রেণি'}: ${esc(cfg.cls)}</span><span>${en?'Subject':ar?'المادة':'বিষয়'}: ${esc(cfg.sub)}</span></div><div class="paper-meta"><span>${en?'Time':ar?'الوقت':'সময়'}: ${esc(cfg.time)}</span><span>${en?'Full Marks':ar?'الدرجة الكاملة':'পূর্ণমান'}: ${esc(cfg.marks)}</span></div><p>${esc(cfg.inst)}</p>${sqs?`<h3>${title}</h3>${sqBody}`:''}${cqs?`<h3>${cqtitle}</h3>${cqBody}`:''}`}
-function download(name,content,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
-
-document.querySelectorAll('.tab[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
-function updatePoolInfo(){let f=id=>document.getElementById(id).value,chs=selectedValues('fChapter'),tops=selectedValues('fTopic');let pool=bank.filter(q=>(f('fClass')==='ALL'||q.class===f('fClass'))&&(f('fSubject')==='ALL'||q.subject===f('fSubject'))&&(!chs.length||chs.includes(q.chapter))&&(!tops.length||tops.includes(q.topic))&&(f('fCategory')==='ALL'||q.category===f('fCategory'))&&(f('fType')==='ALL'||q.type===f('fType')));document.getElementById('poolInfo').textContent=`ফিল্টারকৃত প্রশ্ন: ${pool.length}`;}
-['fClass','fSubject'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{refreshChapterTopic();updatePoolInfo()}));['fChapter'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{normalizeMulti(id);let chs=selectedValues('fChapter'),cls=document.getElementById('fClass').value,sub=document.getElementById('fSubject').value;let rows=bank.filter(q=>(!cls||q.class===cls)&&(!sub||q.subject===sub)&&(!chs.length||chs.includes(q.chapter)));options('fTopic',[...new Set(rows.map(q=>q.topic).filter(Boolean))].sort(),'সব টপিক');updatePoolInfo()}));document.getElementById('fTopic').addEventListener('change',()=>{normalizeMulti('fTopic');updatePoolInfo()});['fCategory','fType','cqCount','sqCount','sqPaperMarks','cqKaMarks','cqKhaMarks','cqGaMarks','cqGhaMarks'].forEach(id=>document.getElementById(id).addEventListener('change',updatePoolInfo));
-document.getElementById('generate').onclick=makePaper;document.getElementById('clearPaper').onclick=()=>{paper=[];renderSelected();renderPaper()};
-document.getElementById('addQuestion').onclick=()=>{document.getElementById('questionForm').reset();document.getElementById('editId').value='';document.getElementById('qClass').value='নবম-দশম';document.getElementById('editorTitle').textContent='নতুন প্রশ্ন যোগ করুন';toggleFields();document.getElementById('editor').showModal()};document.getElementById('qType').onchange=toggleFields;
-document.getElementById('saveQuestion').onclick=e=>{e.preventDefault();let id=document.getElementById('editId').value||'q_'+Date.now(),type=document.getElementById('qType').value,q={id,class:document.getElementById('qClass').value,subject:document.getElementById('qSubject').value.trim(),chapter:document.getElementById('qChapter').value.trim(),topic:document.getElementById('qTopic').value.trim(),section:document.getElementById('qSection').value.trim(),type,category:document.getElementById('qCategory').value};if(type==='SQ'){q.question=document.getElementById('qQuestion').value.trim();q.marks=+document.getElementById('qMarks').value||2;if(!q.question)return toast('প্রশ্ন লিখুন।')}else{Object.assign(q,{stem:document.getElementById('qStem').value.trim(),ka:document.getElementById('qKa').value.trim(),kha:document.getElementById('qKha').value.trim(),ga:document.getElementById('qGa').value.trim(),gha:document.getElementById('qGha').value.trim()});if(!q.stem&&!q.ka&&!q.kha&&!q.ga&&!q.gha)return toast('প্রশ্নের তথ্য লিখুন।')}if(!q.subject)return toast('বিষয় লিখুন।');let i=bank.findIndex(x=>x.id===id);if(i>=0)bank[i]=q;else bank.unshift(q);save();refreshFilters();renderBank();document.getElementById('editor').close();toast('প্রশ্ন সংরক্ষিত হয়েছে।')};
-['search','bankType','bankSubject'].forEach(id=>document.getElementById(id).addEventListener('input',renderBank));
-document.getElementById('exportJson').onclick=()=>download('question-bank-backup.json',JSON.stringify(bank,null,2),'application/json');document.getElementById('importJson').onchange=async e=>{let file=e.target.files[0];if(!file)return;try{let data=JSON.parse(await file.text());if(!Array.isArray(data))throw Error();bank=data;save();refreshFilters();renderBank();toast('ব্যাকআপ ইমপোর্ট হয়েছে।')}catch{toast('সঠিক JSON ফাইল নির্বাচন করুন।')}e.target.value=''};
-document.getElementById('language').onchange=e=>{language=e.target.value;renderPaper()};document.getElementById('print').onclick=()=>window.print();
-
-
-document.getElementById('word').onclick = () => {
-    const paperContent = document.getElementById('paperView').innerHTML;
-
-    const content = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <meta charset="UTF-8">
-            <title>Question Paper</title>
-        </head>
-        <body>
-            ${paperContent}
-        </body>
-        </html>
-    `;
-
-    download(
-        'question-paper.doc',
-        content,
-        'application/msword'
-    );
-};
-
-
-document.getElementById('firebaseConnectBtn')
-    ?.addEventListener('click', connectCQFirebase);
-
-refreshFilters();
-renderBank();
-renderSelected();
-renderPaper();
-save();
-</script>
-<!-- Firebase setup notes:
-1) Firebase Console > Project settings > Your apps > Web app: copy the Web config into CQ_FIREBASE_CONFIG.
-2) Authentication > Sign-in method: enable Email/Password and create your own admin user.
-3) Replace CQ_ADMIN_EMAIL with that admin email.
-4) Firestore Rules (replace YOUR_ADMIN_EMAIL@example.com):
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    function isAdmin() {
-      return request.auth != null &&
-             request.auth.token.email == "YOUR_ADMIN_EMAIL@example.com";
+    @media print {
+      body {
+        background: #ffffff !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .paper-sheet {
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: none !important;
+      }
     }
-    match /cq_sq_question_banks/{docId} {
-      allow read, write: if isAdmin();
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+  <header class="bg-emerald-700 text-white shadow no-print sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg sm:text-xl font-bold tracking-wide">CQ &amp; SQ প্রশ্নপত্র নির্মাতা (Question Paper Generator)</h1>
+        <p class="text-xs text-emerald-100">সৃজনশীল প্রশ্ন (CQ) ও সংক্ষিপ্ত প্রশ্ন (SQ) ব্যাংক, ফাইল ইমপোর্ট, সেট তৈরি এবং প্রিন্ট/PDF</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="switchTab('bank')" id="tab-btn-bank" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-800 shadow-sm">
+          প্রশ্নব্যাংক
+        </button>
+        <button type="button" onclick="switchTab('builder')" id="tab-btn-builder" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-800 text-emerald-100 hover:bg-emerald-900">
+          প্রশ্নপত্র তৈরি ও প্রিন্ট
+        </button>
+        <button type="button" id="firebaseConnectBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-slate-900 hover:bg-amber-300">
+          Firebase সংযোগ
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
+    <!-- Status Banner -->
+    <div id="status-banner" class="hidden no-print rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold border flex items-center justify-between gap-3">
+      <span id="status-banner-text"></span>
+      <button type="button" onclick="hideBanner()" class="font-bold opacity-75 hover:opacity-100">✕</button>
+    </div>
+
+    <!-- TAB 1: QUESTION BANK -->
+    <section id="view-bank" class="space-y-6 no-print">
+      <!-- Add / Edit Question Form -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 id="form-heading" class="text-base sm:text-lg font-bold text-slate-900">নতুন প্রশ্ন যুক্ত করুন</h2>
+            <p class="text-xs text-slate-500">CQ (উদ্দীপক ও ক, খ, গ, ঘ) অথবা SQ (সংক্ষিপ্ত প্রশ্ন) যোগ করুন</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="openImportModal()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700">
+              📁 ফাইল থেকে ইমপোর্ট (JSON / PDF / DOCX / Image)
+            </button>
+            <button type="button" onclick="resetQuestionForm()" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">
+              ফর্ম ক্লিয়ার
+            </button>
+          </div>
+        </div>
+
+        <input type="hidden" id="q-edit-id" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">ধরন (Type)</label>
+            <select id="q-type" onchange="toggleCQFields()" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
+              <option value="CQ">CQ (সৃজনশীল)</option>
+              <option value="SQ">SQ (সংক্ষিপ্ত)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">কঠিনতার স্তর</label>
+            <select id="q-category" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
+              <option value="Easy">Easy</option>
+              <option value="Medium Hard">Medium Hard</option>
+              <option value="Hard">Hard</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">শ্রেণি (Class)</label>
+            <input type="text" id="q-class" placeholder="যেমন: ৯-১০ বা একাদশ" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">বিষয় (Subject)</label>
+            <input type="text" id="q-subject" placeholder="যেমন: উচ্চতর গণিত" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">অধ্যায় (Chapter)</label>
+            <input type="text" id="q-chapter" placeholder="যেমন: অধ্যায় ২" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">টপিক (Topic)</label>
+            <input type="text" id="q-topic" placeholder="ঐচ্ছিক" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">সেকশন / বোর্ড বা বছর</label>
+            <input type="text" id="q-section" placeholder="যেমন: ঢাকা বোর্ড ২০২৪" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">নম্বর (Marks)</label>
+            <input type="number" id="q-marks" value="10" min="1" step="0.5" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+          </div>
+        </div>
+
+        <!-- SQ Field -->
+        <div id="sq-fields" class="hidden space-y-2">
+          <label class="block text-xs font-bold text-slate-600">সংক্ষিপ্ত প্রশ্ন (Short Question)</label>
+          <textarea id="q-question-text" rows="2" placeholder="সংক্ষিপ্ত প্রশ্ন লিখুন..." class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></textarea>
+        </div>
+
+        <!-- CQ Fields -->
+        <div id="cq-fields" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">উদ্দীপক (Stem / Stimulus)</label>
+            <textarea id="q-stem" rows="3" placeholder="সৃজনশীল প্রশ্নের উদ্দীপক লিখুন..." class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">উদ্দীপকের ছবি (ঐচ্ছিক - Data URL বা Image URL)</label>
+            <input type="text" id="q-stem-image" placeholder="https://... বা data:image/..." class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">ক (জ্ঞানমূলক)</label>
+              <input type="text" id="q-ka" placeholder="ক নং প্রশ্ন..." class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">খ (অনুধাবনমূলক)</label>
+              <input type="text" id="q-kha" placeholder="খ নং প্রশ্ন..." class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">গ (প্রয়োগমূলক)</label>
+              <input type="text" id="q-ga" placeholder="গ নং প্রশ্ন..." class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">ঘ (উচ্চতর দক্ষতা)</label>
+              <input type="text" id="q-gha" placeholder="ঘ নং প্রশ্ন..." class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end pt-2">
+          <button type="button" onclick="saveQuestionFromForm()" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm">
+            প্রশ্ন সংরক্ষণ করুন
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter & Question List -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">সংরক্ষিত প্রশ্নব্যাংক (<span id="bank-count">0</span>)</h3>
+            <p class="text-xs text-slate-500">ফিল্টার করে প্রশ্ন দেখুন, এডিট করুন বা প্রশ্নপত্রে যোগ করুন</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filter-type" onchange="renderQuestionBank()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white">
+              <option value="ALL">সব ধরন (CQ + SQ)</option>
+              <option value="CQ">শুধু CQ</option>
+              <option value="SQ">শুধু SQ</option>
+            </select>
+            <select id="filter-category" onchange="renderQuestionBank()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white">
+              <option value="ALL">সব স্তর</option>
+              <option value="Easy">Easy</option>
+              <option value="Medium Hard">Medium Hard</option>
+              <option value="Hard">Hard</option>
+            </select>
+            <input type="text" id="filter-search" oninput="renderQuestionBank()" placeholder="বিষয়, অধ্যায় বা শব্দ খুঁজুন..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs" />
+            <button type="button" onclick="exportBankJSON()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900">
+              JSON এক্সপোর্ট
+            </button>
+          </div>
+        </div>
+
+        <div id="question-bank-list" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PAPER BUILDER & PRINT PREVIEW -->
+    <section id="view-builder" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4 no-print">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">প্রশ্নপত্র কনফিগারেশন ও স্বয়ংক্রিয় নির্বাচন</h2>
+            <p class="text-xs text-slate-500">পরীক্ষার শিরোনাম, সময়, নম্বর বণ্টন ও প্রশ্নের সংখ্যা সেট করুন</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="autoSelectQuestions()" class="px-4 py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700">
+              ⚡ স্বয়ংক্রিয় প্রশ্ন নির্বাচন
+            </button>
+            <button type="button" onclick="window.print()" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800">
+              🖨️ প্রিন্ট / PDF সংরক্ষণ
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">প্রতিষ্ঠান / পরীক্ষার শিরোনাম</label>
+            <input type="text" id="paper-title" value="অর্ধবার্ষিক পরীক্ষা - ২০২৬" oninput="renderPaperPreview()" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">বিষয় ও শ্রেণি</label>
+            <input type="text" id="paper-subtitle" value="বিষয়: গণিত | শ্রেণি: নবম-দশম" oninput="renderPaperPreview()" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">সময়</label>
+            <input type="text" id="paper-time" value="২ ঘণ্টা ৩০ মিনিট" oninput="renderPaperPreview()" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">প্রশ্নের ধরন</label>
+            <select id="paper-mode" onchange="renderPaperPreview()" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
+              <option value="CQ + SQ">CQ + SQ</option>
+              <option value="CQ">শুধু CQ</option>
+              <option value="SQ">শুধু SQ</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">কঠিনতার স্তর</label>
+            <select id="paper-difficulty" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
+              <option value="ALL">সব</option>
+              <option value="Easy">Easy</option>
+              <option value="Medium Hard">Medium Hard</option>
+              <option value="Hard">Hard</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">CQ সংখ্যা</label>
+            <input type="number" id="paper-cq-count" value="2" min="0" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">SQ সংখ্যা</label>
+            <input type="number" id="paper-sq-count" value="5" min="0" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">SQ প্রতি প্রশ্নের নম্বর</label>
+            <input type="number" id="paper-sq-marks" value="2" min="1" step="0.5" oninput="renderPaperPreview()" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">CQ ক, খ, গ নম্বর</label>
+            <div class="grid grid-cols-3 gap-1">
+              <input type="number" id="paper-cq-ka" value="1" min="0" step="0.5" oninput="renderPaperPreview()" class="w-full border border-slate-300 rounded-lg p-1.5 text-xs text-center" title="ক নম্বর" />
+              <input type="number" id="paper-cq-kha" value="2" min="0" step="0.5" oninput="renderPaperPreview()" class="w-full border border-slate-300 rounded-lg p-1.5 text-xs text-center" title="খ নম্বর" />
+              <input type="number" id="paper-cq-ga" value="3" min="0" step="0.5" oninput="renderPaperPreview()" class="w-full border border-slate-300 rounded-lg p-1.5 text-xs text-center" title="গ নম্বর" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">CQ ঘ নম্বর</label>
+            <input type="number" id="paper-cq-gha" value="4" min="0" step="0.5" oninput="renderPaperPreview()" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Printable Question Paper Sheet -->
+      <div id="paper-preview" class="paper-sheet rounded-2xl border border-slate-200 p-6 sm:p-10 space-y-6"></div>
+    </section>
+  </main>
+
+  <!-- IMPORT MODAL -->
+  <div id="import-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50 no-print">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base sm:text-lg font-bold text-slate-900">ফাইল থেকে প্রশ্ন ইমপোর্ট করুন</h3>
+        <button type="button" onclick="closeImportModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">ইমপোর্ট মোড</label>
+          <select id="import-mode" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
+            <option value="AUTO">AUTO (CQ ও SQ স্বয়ংক্রিয় শনাক্তকরণ)</option>
+            <option value="CQ">শুধু CQ হিসেবে নিন</option>
+            <option value="SQ">শুধু SQ হিসেবে নিন</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Extraction Engine</label>
+          <select id="import-engine" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
+            <option value="AI">Gemini AI Extraction</option>
+            <option value="OCR">Browser OCR (Tesseract.js)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="gemini-key-box" class="space-y-1">
+        <label class="block text-xs font-bold text-slate-600">Gemini API Key (AI Extraction এর জন্য)</label>
+        <input type="password" id="gemini-api-key-input" placeholder="AIza..." oninput="saveGeminiApiKey()" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+        <p class="text-[11px] text-slate-500">কী-টি শুধু আপনার ব্রাউজারের localStorage-এ সংরক্ষিত থাকবে।</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">ডিফল্ট শ্রেণি</label>
+          <input type="text" id="import-meta-class" placeholder="ঐচ্ছিক" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">ডিফল্ট বিষয়</label>
+          <input type="text" id="import-meta-subject" placeholder="ঐচ্ছিক" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">ডিফল্ট অধ্যায়</label>
+          <input type="text" id="import-meta-chapter" placeholder="ঐচ্ছিক" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">ফাইল নির্বাচন করুন (.json, .pdf, .docx, .png, .jpg)</label>
+        <input type="file" id="import-file-input" accept=".json,.pdf,.docx,.png,.jpg,.jpeg,.webp" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-slate-50" />
+      </div>
+
+      <div id="import-progress" class="hidden text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg p-3"></div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeImportModal()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">
+          বাতিল
+        </button>
+        <button type="button" id="start-import-btn" class="px-5 py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700">
+          ইমপোর্ট শুরু করুন
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIREBASE LOGIN MODAL -->
+  <div id="firebase-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base sm:text-lg font-bold text-slate-900">Firebase Firestore সংযোগ</h3>
+        <button type="button" onclick="closeFirebaseModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <p id="firebase-auth-status" class="text-xs text-slate-600 bg-slate-50 p-3 rounded-lg border">
+        অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।
+      </p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Admin Email</label>
+          <input type="email" id="fb-email-input" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Password</label>
+          <input type="password" id="fb-password-input" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+        </div>
+      </div>
+      <div class="flex flex-wrap justify-end gap-2 pt-2">
+        <button type="button" id="fb-logout-btn" onclick="logoutFirebaseAdmin()" class="hidden px-3.5 py-2 rounded-lg text-xs font-semibold bg-rose-100 text-rose-700 hover:bg-rose-200">
+          লগআউট
+        </button>
+        <button type="button" onclick="closeFirebaseModal()" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">
+          বন্ধ করুন
+        </button>
+        <button type="button" id="fb-login-btn" onclick="loginFirebaseAdmin()" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700">
+          লগইন ও সিঙ্ক
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    if (window.pdfjsLib && pdfjsLib.GlobalWorkerOptions) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
-  }
-}
-This rule grants this CQ collection only to the specified signed-in email.
-The existing MCQ app has its own collection/documents and its own existing rules;
-do not replace those rules blindly. Merge rules carefully so existing MCQ functionality
-continues to work. The MCQ HTML currently has placeholder Firebase config values,
-so its real project connection cannot be verified from this copy.
--->
-\n</body></html>
+
+    const CQ_FIREBASE_CONFIG = {
+          apiKey: "AIzaSyAKjLNhTdo4PIU1gOeITYkWvao5SUJRQ1M",
+  	      authDomain: "gonitshala-5a622.firebaseapp.com",
+ 	      projectId: "gonitshala-5a622",
+  	      storageBucket: "gonitshala-5a622.firebasestorage.app",
+  	      messagingSenderId: "492965096585",
+  	      appId: "1:492965096585:web:42f96defa9182162ee2a58"
+    };
+    const CQ_ADMIN_EMAIL = "dhrubotara487@gmail.com";
+    const CQ_COLLECTION = "cq_sq_question_banks";
+    const CQ_DOC_ID = "main";
+    const LOCAL_BANK_KEY = "cq_sq_question_bank_v1";
+    const LOCAL_SELECTED_KEY = "cq_sq_selected_ids_v1";
+    const GEMINI_KEY_STORAGE = "cq_gemini_api_key_v1";
+
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+    let isFirebaseReady = false;
+    let isFirebaseAuthenticated = false;
+
+    try {
+      const hasValidConfig =
+        CQ_FIREBASE_CONFIG.apiKey &&
+        !CQ_FIREBASE_CONFIG.apiKey.startsWith("PASTE_YOUR_") &&
+        CQ_FIREBASE_CONFIG.projectId &&
+        !CQ_FIREBASE_CONFIG.projectId.startsWith("YOUR_");
+
+      if (hasValidConfig) {
+        fbApp = initializeApp(CQ_FIREBASE_CONFIG, "cqGeneratorApp");
+        fbAuth = getAuth(fbApp);
+        fbDb = getFirestore(fbApp);
+        isFirebaseReady = true;
+
+        onAuthStateChanged(fbAuth, async (user) => {
+          const btn = document.getElementById("firebaseConnectBtn");
+          const logoutBtn = document.getElementById("fb-logout-btn");
+          const statusText = document.getElementById("firebase-auth-status");
+
+          if (user) {
+            isFirebaseAuthenticated = true;
+            if (btn) btn.textContent = `Firebase: ${user.email}`;
+            if (logoutBtn) logoutBtn.classList.remove("hidden");
+            if (statusText) statusText.textContent = `সংযুক্ত: ${user.email}`;
+            await loadBankFromFirestore();
+          } else {
+            isFirebaseAuthenticated = false;
+            if (btn) btn.textContent = "Firebase সংযোগ";
+            if (logoutBtn) logoutBtn.classList.add("hidden");
+            if (statusText) statusText.textContent = "অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।";
+          }
+        });
+      }
+    } catch (err) {
+      console.warn("Firebase init skipped/failed:", err);
+    }
+
+    let questionBank = [];
+    let selectedPaperIds = new Set();
+
+    function loadLocalState() {
+      try {
+        const rawBank = JSON.parse(localStorage.getItem(LOCAL_BANK_KEY) || "[]");
+        if (Array.isArray(rawBank)) {
+          questionBank = rawBank.map((q, idx) => normalizeExtractedQuestion(q, idx, "AUTO", {}));
+        }
+      } catch (e) {
+        questionBank = [];
+      }
+
+      try {
+        const rawSel = JSON.parse(localStorage.getItem(LOCAL_SELECTED_KEY) || "[]");
+        if (Array.isArray(rawSel)) {
+          selectedPaperIds = new Set(rawSel);
+        }
+      } catch (e) {
+        selectedPaperIds = new Set();
+      }
+    }
+
+    async function persistState(syncCloud = true) {
+      localStorage.setItem(LOCAL_BANK_KEY, JSON.stringify(questionBank));
+      localStorage.setItem(LOCAL_SELECTED_KEY, JSON.stringify(Array.from(selectedPaperIds)));
+
+      if (syncCloud && isFirebaseReady && isFirebaseAuthenticated && fbDb) {
+        try {
+          await setDoc(
+            doc(fbDb, CQ_COLLECTION, CQ_DOC_ID),
+            {
+              questions: questionBank,
+              updatedAt: new Date().toISOString(),
+              updatedBy: fbAuth?.currentUser?.email || CQ_ADMIN_EMAIL
+            },
+            { merge: true }
+          );
+        } catch (err) {
+          console.error("Firestore save failed:", err);
+          showBanner("লোকালি সংরক্ষিত হয়েছে, কিন্তু Firestore-এ সিঙ্ক করতে সমস্যা হয়েছে।", "warn");
+        }
+      }
+    }
+
+    async function loadBankFromFirestore() {
+      if (!isFirebaseReady || !fbDb) return;
+      try {
+        const snap = await getDoc(doc(fbDb, CQ_COLLECTION, CQ_DOC_ID));
+        if (snap.exists() && Array.isArray(snap.data().questions)) {
+          questionBank = snap.data().questions.map((q, idx) => normalizeExtractedQuestion(q, idx, "AUTO", {}));
+          localStorage.setItem(LOCAL_BANK_KEY, JSON.stringify(questionBank));
+          renderQuestionBank();
+          renderPaperPreview();
+          showBanner("Firestore থেকে প্রশ্নব্যাংক লোড করা হয়েছে।", "success");
+        }
+      } catch (err) {
+        console.error("Firestore read error:", err);
+        showBanner("Firestore থেকে ডেটা পড়তে সমস্যা হয়েছে।", "error");
+      }
+    }
+
+    function showBanner(message, type = "info") {
+      const banner = document.getElementById("status-banner");
+      const textEl = document.getElementById("status-banner-text");
+      if (!banner || !textEl) return;
+
+      const styles = {
+        info: "bg-sky-50 text-sky-900 border-sky-200",
+        success: "bg-emerald-50 text-emerald-900 border-emerald-200",
+        warn: "bg-amber-50 text-amber-900 border-amber-200",
+        error: "bg-rose-50 text-rose-900 border-rose-200"
+      };
+      banner.className = `no-print rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold border flex items-center justify-between gap-3 ${styles[type] || styles.info}`;
+      textEl.textContent = message;
+      banner.classList.remove("hidden");
+    }
+
+    window.hideBanner = function () {
+      document.getElementById("status-banner")?.classList.add("hidden");
+    };
+
+    window.switchTab = function (tabName) {
+      const bankView = document.getElementById("view-bank");
+      const builderView = document.getElementById("view-builder");
+      const bankBtn = document.getElementById("tab-btn-bank");
+      const builderBtn = document.getElementById("tab-btn-builder");
+
+      if (tabName === "builder") {
+        bankView.classList.add("hidden");
+        builderView.classList.remove("hidden");
+        bankBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-800 text-emerald-100 hover:bg-emerald-900";
+        builderBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-800 shadow-sm";
+        renderPaperPreview();
+      } else {
+        builderView.classList.add("hidden");
+        bankView.classList.remove("hidden");
+        builderBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-800 text-emerald-100 hover:bg-emerald-900";
+        bankBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-800 shadow-sm";
+        renderQuestionBank();
+      }
+    };
+
+    window.toggleCQFields = function () {
+      const typeVal = document.getElementById("q-type").value;
+      const cqFields = document.getElementById("cq-fields");
+      const sqFields = document.getElementById("sq-fields");
+      if (typeVal === "SQ") {
+        cqFields.classList.add("hidden");
+        sqFields.classList.remove("hidden");
+      } else {
+        sqFields.classList.add("hidden");
+        cqFields.classList.remove("hidden");
+      }
+    };
+
+    window.resetQuestionForm = function () {
+      document.getElementById("q-edit-id").value = "";
+      document.getElementById("form-heading").textContent = "নতুন প্রশ্ন যুক্ত করুন";
+      document.getElementById("q-type").value = "CQ";
+      document.getElementById("q-category").value = "Easy";
+      document.getElementById("q-marks").value = "10";
+      document.getElementById("q-question-text").value = "";
+      document.getElementById("q-stem").value = "";
+      document.getElementById("q-stem-image").value = "";
+      document.getElementById("q-ka").value = "";
+      document.getElementById("q-kha").value = "";
+      document.getElementById("q-ga").value = "";
+      document.getElementById("q-gha").value = "";
+      toggleCQFields();
+    };
+
+    window.saveQuestionFromForm = async function () {
+      const editId = document.getElementById("q-edit-id").value.trim();
+      const type = document.getElementById("q-type").value;
+      const category = document.getElementById("q-category").value;
+      const cls = document.getElementById("q-class").value.trim();
+      const subject = document.getElementById("q-subject").value.trim();
+      const chapter = document.getElementById("q-chapter").value.trim();
+      const topic = document.getElementById("q-topic").value.trim();
+      const section = document.getElementById("q-section").value.trim();
+      const rawMarks = Number(document.getElementById("q-marks").value);
+      const marks = Number.isFinite(rawMarks) && rawMarks > 0 ? rawMarks : (type === "SQ" ? 2 : 10);
+
+      const questionText = document.getElementById("q-question-text").value.trim();
+      const stem = document.getElementById("q-stem").value.trim();
+      const stemImage = document.getElementById("q-stem-image").value.trim();
+      const ka = document.getElementById("q-ka").value.trim();
+      const kha = document.getElementById("q-kha").value.trim();
+      const ga = document.getElementById("q-ga").value.trim();
+      const gha = document.getElementById("q-gha").value.trim();
+
+      if (type === "SQ" && !questionText) {
+        showBanner("সংক্ষিপ্ত প্রশ্ন (SQ) লিখুন।", "warn");
+        return;
+      }
+      if (type === "CQ" && !stem && !ka && !kha && !ga && !gha) {
+        showBanner("সৃজনশীল প্রশ্নের (CQ) উদ্দীপক বা কমপক্ষে একটি উপ-প্রশ্ন লিখুন।", "warn");
+        return;
+      }
+
+      const item = {
+        id: editId || `q_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        class: cls,
+        subject,
+        chapter,
+        topic,
+        section,
+        type,
+        category,
+        question: type === "SQ" ? questionText : (questionText || stem),
+        marks,
+        stem: type === "CQ" ? stem : "",
+        stemImage: type === "CQ" ? stemImage : "",
+        ka: type === "CQ" ? ka : "",
+        kha: type === "CQ" ? kha : "",
+        ga: type === "CQ" ? ga : "",
+        gha: type === "CQ" ? gha : ""
+      };
+
+      if (editId) {
+        const idx = questionBank.findIndex((q) => q.id === editId);
+        if (idx >= 0) {
+          questionBank[idx] = item;
+        } else {
+          questionBank.unshift(item);
+        }
+      } else {
+        questionBank.unshift(item);
+        selectedPaperIds.add(item.id);
+      }
+
+      await persistState(true);
+      resetQuestionForm();
+      renderQuestionBank();
+      renderPaperPreview();
+      showBanner("প্রশ্ন সফলভাবে সংরক্ষিত হয়েছে।", "success");
+    };
+
+    window.editQuestionById = function (id) {
+      const target = questionBank.find((q) => q.id === id);
+      if (!target) return;
+
+      document.getElementById("q-edit-id").value = target.id;
+      document.getElementById("form-heading").textContent = "প্রশ্ন সম্পাদনা করুন";
+      document.getElementById("q-type").value = target.type === "SQ" ? "SQ" : "CQ";
+      toggleCQFields();
+
+      document.getElementById("q-category").value = target.category || "Easy";
+      document.getElementById("q-class").value = target.class || "";
+      document.getElementById("q-subject").value = target.subject || "";
+      document.getElementById("q-chapter").value = target.chapter || "";
+      document.getElementById("q-topic").value = target.topic || "";
+      document.getElementById("q-section").value = target.section || "";
+      document.getElementById("q-marks").value = target.marks || (target.type === "SQ" ? 2 : 10);
+      document.getElementById("q-question-text").value = target.question || "";
+      document.getElementById("q-stem").value = target.stem || "";
+      document.getElementById("q-stem-image").value = target.stemImage || "";
+      document.getElementById("q-ka").value = target.ka || "";
+      document.getElementById("q-kha").value = target.kha || "";
+      document.getElementById("q-ga").value = target.ga || "";
+      document.getElementById("q-gha").value = target.gha || "";
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    window.deleteQuestionById = async function (id) {
+      if (!confirm("আপনি কি এই প্রশ্নটি মুছে ফেলতে চান?")) return;
+      questionBank = questionBank.filter((q) => q.id !== id);
+      selectedPaperIds.delete(id);
+      await persistState(true);
+      renderQuestionBank();
+      renderPaperPreview();
+      showBanner("প্রশ্ন মুছে ফেলা হয়েছে।", "info");
+    };
+
+    window.toggleSelectQuestion = async function (id) {
+      if (selectedPaperIds.has(id)) {
+        selectedPaperIds.delete(id);
+      } else {
+        selectedPaperIds.add(id);
+      }
+      await persistState(false);
+      renderQuestionBank();
+      renderPaperPreview();
+    };
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderQuestionBank() {
+      const container = document.getElementById("question-bank-list");
+      const countEl = document.getElementById("bank-count");
+      if (!container) return;
+
+      const typeFilter = document.getElementById("filter-type")?.value || "ALL";
+      const catFilter = document.getElementById("filter-category")?.value || "ALL";
+      const searchText = (document.getElementById("filter-search")?.value || "").trim().toLowerCase();
+
+      const filtered = questionBank.filter((q) => {
+        if (typeFilter !== "ALL" && q.type !== typeFilter) return false;
+        if (catFilter !== "ALL" && q.category !== catFilter) return false;
+        if (searchText) {
+          const hay = [
+            q.class, q.subject, q.chapter, q.topic, q.section,
+            q.question, q.stem, q.ka, q.kha, q.ga, q.gha
+          ].join(" ").toLowerCase();
+          if (!hay.includes(searchText)) return false;
+        }
+        return true;
+      });
+
+      if (countEl) countEl.textContent = `${filtered.length} / ${questionBank.length}`;
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="text-center py-8 text-sm text-slate-400 border border-dashed border-slate-200 rounded-xl">কোনো প্রশ্ন পাওয়া যায়নি। নতুন প্রশ্ন যোগ করুন বা ফাইল ইমপোর্ট করুন।</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map((q) => {
+        const isChecked = selectedPaperIds.has(q.id);
+        const metaTags = [
+          q.class ? `শ্রেণি: ${q.class}` : "",
+          q.subject ? `বিষয়: ${q.subject}` : "",
+          q.chapter ? `অধ্যায়: ${q.chapter}` : "",
+          q.section ? q.section : "",
+          `নম্বর: ${q.marks}`
+        ].filter(Boolean).join(" • ");
+
+        return `
+          <div class="p-4 rounded-xl border ${isChecked ? "border-emerald-400 bg-emerald-50/30" : "border-slate-200 bg-white"} space-y-2">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleSelectQuestion('${escapeHtml(q.id)}')" class="w-4 h-4 accent-emerald-600 cursor-pointer" />
+                <span class="text-xs font-bold px-2 py-0.5 rounded ${q.type === "CQ" ? "bg-indigo-100 text-indigo-800" : "bg-amber-100 text-amber-800"}">${escapeHtml(q.type)}</span>
+                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">${escapeHtml(q.category)}</span>
+                <span class="text-xs text-slate-500">${escapeHtml(metaTags)}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="editQuestionById('${escapeHtml(q.id)}')" class="text-xs font-semibold px-2.5 py-1 rounded bg-slate-100 text-slate-700 hover:bg-slate-200">সম্পাদনা</button>
+                <button type="button" onclick="deleteQuestionById('${escapeHtml(q.id)}')" class="text-xs font-semibold px-2.5 py-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100">মুছুন</button>
+              </div>
+            </div>
+
+            ${q.type === "CQ"
+              ? `
+                <p class="text-sm text-slate-800 whitespace-pre-line">${escapeHtml(q.stem || q.question)}</p>
+                ${q.stemImage ? `<img src="${escapeHtml(q.stemImage)}" alt="Stem" class="max-h-40 rounded-lg border object-contain" />` : ""}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-slate-700 pt-1">
+                  ${q.ka ? `<p><strong>ক.</strong> ${escapeHtml(q.ka)}</p>` : ""}
+                  ${q.kha ? `<p><strong>খ.</strong> ${escapeHtml(q.kha)}</p>` : ""}
+                  ${q.ga ? `<p><strong>গ.</strong> ${escapeHtml(q.ga)}</p>` : ""}
+                  ${q.gha ? `<p><strong>ঘ.</strong> ${escapeHtml(q.gha)}</p>` : ""}
+                </div>
+              `
+              : `<p class="text-sm font-semibold text-slate-900 whitespace-pre-line">${escapeHtml(q.question || q.stem)}</p>`
+            }
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.autoSelectQuestions = async function () {
+      const mode = document.getElementById("paper-mode").value;
+      const diff = document.getElementById("paper-difficulty").value;
+      const cqTarget = Math.max(0, parseInt(document.getElementById("paper-cq-count").value || "0", 10));
+      const sqTarget = Math.max(0, parseInt(document.getElementById("paper-sq-count").value || "0", 10));
+
+      const pool = questionBank.filter((q) => diff === "ALL" || q.category === diff);
+      const cqPool = (mode === "SQ" ? [] : pool.filter((q) => q.type === "CQ")).slice().sort(() => Math.random() - 0.5);
+      const sqPool = (mode === "CQ" ? [] : pool.filter((q) => q.type === "SQ")).slice().sort(() => Math.random() - 0.5);
+
+      const nextSelected = new Set();
+      if (mode !== "SQ") {
+        cqPool.slice(0, cqTarget).forEach((q) => nextSelected.add(q.id));
+      }
+      if (mode !== "CQ") {
+        sqPool.slice(0, sqTarget).forEach((q) => nextSelected.add(q.id));
+      }
+
+      selectedPaperIds = nextSelected;
+      await persistState(false);
+      renderPaperPreview();
+      showBanner(`${selectedPaperIds.size}টি প্রশ্ন স্বয়ংক্রিয়ভাবে নির্বাচন করা হয়েছে।`, "success");
+    };
+
+    window.renderPaperPreview = function () {
+      const preview = document.getElementById("paper-preview");
+      if (!preview) return;
+
+      const title = document.getElementById("paper-title")?.value || "পরীক্ষার প্রশ্নপত্র";
+      const subtitle = document.getElementById("paper-subtitle")?.value || "";
+      const timeStr = document.getElementById("paper-time")?.value || "";
+      const mode = document.getElementById("paper-mode")?.value || "CQ + SQ";
+
+      const sqMarks = Number(document.getElementById("paper-sq-marks")?.value) || 2;
+      const kaMarks = Number(document.getElementById("paper-cq-ka")?.value) || 1;
+      const khaMarks = Number(document.getElementById("paper-cq-kha")?.value) || 2;
+      const gaMarks = Number(document.getElementById("paper-cq-ga")?.value) || 3;
+      const ghaMarks = Number(document.getElementById("paper-cq-gha")?.value) || 4;
+      const cqTotalMarks = kaMarks + khaMarks + gaMarks + ghaMarks;
+
+      const selectedList = questionBank.filter((q) => selectedPaperIds.has(q.id));
+      const cqList = mode === "SQ" ? [] : selectedList.filter((q) => q.type === "CQ");
+      const sqList = mode === "CQ" ? [] : selectedList.filter((q) => q.type === "SQ");
+
+      const totalMarks = cqList.length * cqTotalMarks + sqList.length * sqMarks;
+
+      preview.innerHTML = `
+        <div class="text-center border-b-2 border-slate-800 pb-4 space-y-1">
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900">${escapeHtml(title)}</h2>
+          ${subtitle ? `<p class="text-sm font-semibold text-slate-700">${escapeHtml(subtitle)}</p>` : ""}
+          <div class="flex flex-wrap items-center justify-between text-xs sm:text-sm font-bold text-slate-800 pt-2">
+            <span>সময়: ${escapeHtml(timeStr)}</span>
+            <span>পূর্ণমান: ${totalMarks}</span>
+          </div>
+        </div>
+
+        ${cqList.length ? `
+          <div class="space-y-6">
+            <h3 class="text-base font-bold text-slate-900 border-b border-slate-200 pb-1">ক বিভাগ: সৃজনশীল প্রশ্ন (CQ)</h3>
+            ${cqList.map((q, idx) => `
+              <div class="space-y-2 text-sm text-slate-900">
+                <div class="flex items-start justify-between gap-4">
+                  <p class="font-bold">প্রশ্ন ${idx + 1}.</p>
+                  <span class="text-xs font-semibold text-slate-600">[${cqTotalMarks}]</span>
+                </div>
+                <p class="whitespace-pre-line leading-relaxed">${escapeHtml(q.stem || q.question)}</p>
+                ${q.stemImage ? `<div class="my-2"><img src="${escapeHtml(q.stemImage)}" alt="Diagram" class="max-h-48 object-contain border rounded" /></div>` : ""}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 pl-3 pt-1">
+                  ${q.ka ? `<p><strong>ক.</strong> ${escapeHtml(q.ka)} <span class="text-xs text-slate-500">(${kaMarks})</span></p>` : ""}
+                  ${q.kha ? `<p><strong>খ.</strong> ${escapeHtml(q.kha)} <span class="text-xs text-slate-500">(${khaMarks})</span></p>` : ""}
+                  ${q.ga ? `<p><strong>গ.</strong> ${escapeHtml(q.ga)} <span class="text-xs text-slate-500">(${gaMarks})</span></p>` : ""}
+                  ${q.gha ? `<p><strong>ঘ.</strong> ${escapeHtml(q.gha)} <span class="text-xs text-slate-500">(${ghaMarks})</span></p>` : ""}
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
+
+        ${sqList.length ? `
+          <div class="space-y-4">
+            <h3 class="text-base font-bold text-slate-900 border-b border-slate-200 pb-1">${cqList.length ? "খ বিভাগ:" : ""} সংক্ষিপ্ত প্রশ্ন (SQ)</h3>
+            <div class="space-y-3 text-sm text-slate-900">
+              ${sqList.map((q, idx) => `
+                <div class="flex items-start justify-between gap-4">
+                  <p class="whitespace-pre-line"><strong class="mr-1">${idx + 1}.</strong>${escapeHtml(q.question || q.stem)}</p>
+                  <span class="text-xs font-semibold text-slate-600 shrink-0">[${sqMarks}]</span>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        ` : ""}
+
+        ${!cqList.length && !sqList.length ? `
+          <div class="text-center py-10 text-sm text-slate-400">
+            প্রশ্নপত্রে কোনো প্রশ্ন নির্বাচিত নেই। প্রশ্নব্যাংক থেকে প্রশ্ন টিক দিন অথবা "স্বয়ংক্রিয় প্রশ্ন নির্বাচন" চাপুন।
+          </div>
+        ` : ""}
+      `;
+    };
+
+    window.exportBankJSON = function () {
+      const blob = new Blob([JSON.stringify(questionBank, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "cq_sq_question_bank.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    // File Import & Extraction
+    window.openImportModal = function () {
+      const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
+      const keyInput = document.getElementById("gemini-api-key-input");
+      if (keyInput) keyInput.value = savedKey;
+      document.getElementById("import-progress")?.classList.add("hidden");
+      document.getElementById("import-modal").classList.remove("hidden");
+      document.getElementById("import-modal").classList.add("flex");
+    };
+
+    window.closeImportModal = function () {
+      const modal = document.getElementById("import-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    };
+
+    window.saveGeminiApiKey = function () {
+      const val = (document.getElementById("gemini-api-key-input")?.value || "").trim();
+      if (val) {
+        localStorage.setItem(GEMINI_KEY_STORAGE, val);
+      } else {
+        localStorage.removeItem(GEMINI_KEY_STORAGE);
+      }
+    };
+
+    function setImportProgress(msg) {
+      const box = document.getElementById("import-progress");
+      if (!box) return;
+      box.textContent = msg;
+      box.classList.remove("hidden");
+    }
+
+    function normalizeExtractedQuestion(q, idx, impMode, meta) {
+      const safeQ = q && typeof q === "object" ? q : {};
+      const safeMeta = meta && typeof meta === "object" ? meta : {};
+      const finalType = impMode === "CQ" || impMode === "SQ" ? impMode : (safeQ.type === "SQ" ? "SQ" : "CQ");
+      const rawMarks = Number(safeQ.marks);
+      const marksVal = Number.isFinite(rawMarks) && rawMarks > 0 ? rawMarks : (finalType === "SQ" ? 2 : 10);
+      const rawQuestion = String(safeQ.question || safeQ.stem || "").trim();
+      const rawStem = String(safeQ.stem || safeQ.question || "").trim();
+      const kaVal = String(safeQ.ka || "").trim();
+      const khaVal = String(safeQ.kha || "").trim();
+      const gaVal = String(safeQ.ga || "").trim();
+      const ghaVal = String(safeQ.gha || "").trim();
+      const validCategories = ["Easy", "Medium Hard", "Hard"];
+      const finalCategory = validCategories.includes(safeQ.category)
+        ? safeQ.category
+        : (validCategories.includes(safeMeta.category) ? safeMeta.category : "Easy");
+
+      return {
+        id: safeQ.id || `q_${Date.now()}_${idx}`,
+        class: String(safeQ.class || safeMeta.class || "").trim(),
+        subject: String(safeQ.subject || safeMeta.subject || "").trim(),
+        chapter: String(safeQ.chapter || safeMeta.chapter || "").trim(),
+        topic: String(safeQ.topic || safeMeta.topic || "").trim(),
+        section: String(safeQ.section || safeMeta.section || "").trim(),
+        type: finalType,
+        category: finalCategory,
+        question: rawQuestion,
+        marks: marksVal,
+        stem: rawStem,
+        stemImage: String(safeQ.stemImage || "").trim(),
+        ka: kaVal,
+        kha: khaVal,
+        ga: gaVal,
+        gha: ghaVal
+      };
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || "");
+          const base64 = res.includes(",") ? res.split(",")[1] : res;
+          resolve(base64);
+        };
+        reader.onerror = () => reject(new Error("ফাইল পড়তে ব্যর্থ হয়েছে।"));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function extractDocxText(file) {
+      if (!window.mammoth) throw new Error("DOCX parser লোড হয়নি।");
+      const arrayBuffer = await file.arrayBuffer();
+      const result = await window.mammoth.extractRawText({ arrayBuffer });
+      return String(result?.value || "").trim();
+    }
+
+    async function extractPdfText(file) {
+      if (!window.pdfjsLib) throw new Error("PDF parser লোড হয়নি।");
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let combined = "";
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const content = await page.getTextContent();
+        combined += `\n--- Page ${pageNum} ---\n` + content.items.map((item) => item.str).join(" ");
+      }
+      return combined.trim();
+    }
+
+    async function extractImageWithOCR(file) {
+      if (!window.Tesseract) throw new Error("Tesseract OCR লোড হয়নি।");
+      setImportProgress("ব্রাউজার OCR দিয়ে ছবি থেকে টেক্সট স্ক্যান করা হচ্ছে...");
+      const { data } = await window.Tesseract.recognize(file, "ben+eng", {
+        logger: (m) => {
+          if (m.status === "recognizing text" && typeof m.progress === "number") {
+            setImportProgress(`OCR প্রগতি: ${Math.round(m.progress * 100)}%`);
+          }
+        }
+      });
+      return String(data?.text || "").trim();
+    }
+
+    function parsePlainTextFallback(rawText, impMode) {
+      const blocks = rawText
+        .split(/\n\s*\n+/)
+        .map((b) => b.trim())
+        .filter(Boolean);
+
+      return blocks.map((block) => {
+        const kaMatch = block.match(/(?:^|\n)\s*(?:ক[\.\)]\s*|a[\.\)]\s*)([^\n]+)/i);
+        const khaMatch = block.match(/(?:^|\n)\s*(?:খ[\.\)]\s*|b[\.\)]\s*)([^\n]+)/i);
+        const gaMatch = block.match(/(?:^|\n)\s*(?:গ[\.\)]\s*|c[\.\)]\s*)([^\n]+)/i);
+        const ghaMatch = block.match(/(?:^|\n)\s*(?:ঘ[\.\)]\s*|d[\.\)]\s*)([^\n]+)/i);
+
+        const hasSubQ = Boolean(kaMatch || khaMatch || gaMatch || ghaMatch);
+        const detectedType = impMode === "CQ" || impMode === "SQ" ? impMode : (hasSubQ ? "CQ" : "SQ");
+
+        if (detectedType === "CQ") {
+          const stemPart = block.split(/(?:^|\n)\s*(?:ক[\.\)]\s*|a[\.\)]\s*)/i)[0] || block;
+          return {
+            type: "CQ",
+            stem: stemPart.trim(),
+            question: stemPart.trim(),
+            ka: kaMatch ? kaMatch[1].trim() : "",
+            kha: khaMatch ? khaMatch[1].trim() : "",
+            ga: gaMatch ? gaMatch[1].trim() : "",
+            gha: ghaMatch ? ghaMatch[1].trim() : ""
+          };
+        }
+
+        return {
+          type: "SQ",
+          question: block
+        };
+      });
+    }
+
+    async function callGeminiExtraction(file, impMode, extractedText = "") {
+      const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || document.getElementById("gemini-api-key-input")?.value || "").trim();
+      if (!apiKey) {
+        throw new Error("API অনুরোধ ব্যর্থ হয়েছে (401)। অনুগ্রহ করে Gemini API Key দিন অথবা Extraction Engine হিসেবে OCR নির্বাচন করুন।");
+      }
+
+      const modeRule =
+        impMode === "CQ"
+          ? 'Extract all questions strictly as "CQ" (Creative Questions with stem/stimulus and 4 sub-questions: ka, kha, ga, gha). Do NOT treat end-of-document marks distribution tables/summaries as separate questions. Leave any missing field or sub-question empty ("") rather than inventing text.'
+          : impMode === "SQ"
+            ? 'Extract all questions strictly as "SQ" (Short Questions in the question field). Do NOT treat end-of-document marks distribution tables/summaries as separate questions. Leave any missing field or sub-question empty ("") rather than inventing text.'
+            : 'Classify each question accurately as either "CQ" (Creative Question with stem and ka, kha, ga, gha) or "SQ" (Short Question). Do NOT treat end-of-document marks distribution tables/summaries as separate questions. Leave any missing field or sub-question empty ("") rather than inventing text.';
+
+      const categoryRule =
+        'For "category": ONLY output "Easy", "Medium Hard", or "Hard" if explicitly stated in the source text/marks breakdown; otherwise omit or leave empty so defaults apply.';
+
+      const mathPreservationRule =
+        "CRITICAL MATH & NOTATION RULE: Preserve all mathematical terms, symbols, fractions, exponents, roots, subscripts, inequalities, sets, geometry notations, and equations EXACTLY as written in the source document (e.g., x^2, a/b, sqrt(x), log_2(8), theta, etc. as written in the file) so students can easily understand them. Do NOT paraphrase, simplify, or alter mathematical expressions.";
+
+      const prompt = `${modeRule} ${categoryRule} ${mathPreservationRule} Return ONLY a valid JSON array of objects with keys: class, subject, chapter, topic, section, type, category, question, marks, stem, ka, kha, ga, gha.`;
+
+      const parts = [{ text: prompt }];
+
+      if (extractedText) {
+        parts.push({ text: `Source Content:\n${extractedText.slice(0, 60000)}` });
+      } else {
+        const base64Data = await fileToBase64(file);
+        parts.push({
+          inlineData: {
+            mimeType: file.type || "application/octet-stream",
+            data: base64Data
+          }
+        });
+      }
+
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json"
+          }
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`API অনুরোধ ব্যর্থ হয়েছে (${response.status})।`);
+      }
+
+      const data = await response.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+      const cleanJson = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+      const parsed = JSON.parse(cleanJson);
+      if (!Array.isArray(parsed)) {
+        throw new Error("AI থেকে বৈধ প্রশ্ন তালিকা পাওয়া যায়নি।");
+      }
+      return parsed;
+    }
+
+    async function parseQuestionsFromFile(file, impMode, engine, meta) {
+      const fileNameLower = file.name.toLowerCase();
+      const isJson = fileNameLower.endsWith(".json") || file.type === "application/json";
+      const isDocx = fileNameLower.endsWith(".docx");
+      const isPdf = fileNameLower.endsWith(".pdf") || file.type === "application/pdf";
+      const isImage = file.type.startsWith("image/") || /\.(png|jpe?g|webp)$/i.test(fileNameLower);
+
+      let rawItems = [];
+
+      if (isJson) {
+        setImportProgress("JSON ফাইল পড়া হচ্ছে...");
+        const raw = JSON.parse(await file.text());
+        const arr = Array.isArray(raw) ? raw : (Array.isArray(raw?.questions) ? raw.questions : []);
+        if (!arr.length) throw new Error("JSON ফাইলে কোনো প্রশ্ন পাওয়া যায়নি।");
+        rawItems = arr.filter((item) => impMode === "AUTO" || !item.type || item.type === impMode);
+      } else if (engine === "OCR") {
+        let ocrText = "";
+        if (isImage) {
+          ocrText = await extractImageWithOCR(file);
+        } else if (isPdf) {
+          setImportProgress("PDF থেকে টেক্সট বের করা হচ্ছে...");
+          ocrText = await extractPdfText(file);
+        } else if (isDocx) {
+          setImportProgress("DOCX থেকে টেক্সট বের করা হচ্ছে...");
+          ocrText = await extractDocxText(file);
+        } else {
+          ocrText = await file.text();
+        }
+
+        if (!ocrText.trim()) {
+          throw new Error("ফাইল থেকে কোনো টেক্সট পড়া যায়নি।");
+        }
+        setImportProgress("টেক্সট থেকে প্রশ্ন আলাদা করা হচ্ছে...");
+        rawItems = parsePlainTextFallback(ocrText, impMode);
+      } else {
+        if (isDocx) {
+          setImportProgress("DOCX ফাইল থেকে টেক্সট বের করে AI-তে পাঠানো হচ্ছে...");
+          const docxText = await extractDocxText(file);
+          rawItems = await callGeminiExtraction(file, impMode, docxText);
+        } else if (isPdf) {
+          setImportProgress("PDF ফাইল বিশ্লেষণ করা হচ্ছে...");
+          rawItems = await callGeminiExtraction(file, impMode, "");
+        } else if (isImage) {
+          setImportProgress("ছবি থেকে প্রশ্ন বিশ্লেষণ করা হচ্ছে...");
+          rawItems = await callGeminiExtraction(file, impMode, "");
+        } else {
+          const textContent = await file.text();
+          rawItems = await callGeminiExtraction(file, impMode, textContent);
+        }
+      }
+
+      if (!Array.isArray(rawItems) || !rawItems.length) {
+        throw new Error("ফাইল থেকে কোনো প্রশ্ন ইমপোর্ট করা যায়নি।");
+      }
+
+      return rawItems.map((q, idx) => normalizeExtractedQuestion(q, idx, impMode, meta));
+    }
+
+    document.getElementById("start-import-btn")?.addEventListener("click", async () => {
+      const fileInput = document.getElementById("import-file-input");
+      const file = fileInput?.files?.[0];
+      if (!file) {
+        setImportProgress("অনুগ্রহ করে একটি ফাইল নির্বাচন করুন।");
+        return;
+      }
+
+      const impMode = document.getElementById("import-mode").value;
+      const engine = document.getElementById("import-engine").value;
+      const meta = {
+        class: document.getElementById("import-meta-class").value.trim(),
+        subject: document.getElementById("import-meta-subject").value.trim(),
+        chapter: document.getElementById("import-meta-chapter").value.trim()
+      };
+
+      const btn = document.getElementById("start-import-btn");
+      btn.disabled = true;
+
+      try {
+        const imported = await parseQuestionsFromFile(file, impMode, engine, meta);
+        questionBank = [...imported, ...questionBank];
+        imported.forEach((item) => selectedPaperIds.add(item.id));
+        await persistState(true);
+        renderQuestionBank();
+        renderPaperPreview();
+        closeImportModal();
+        fileInput.value = "";
+        showBanner(`${imported.length}টি প্রশ্ন সফলভাবে ইমপোর্ট করা হয়েছে।`, "success");
+      } catch (err) {
+        console.error(err);
+        setImportProgress(err?.message || "ফাইল ইমপোর্ট করতে সমস্যা হয়েছে।");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Firebase Modal Handlers
+    document.getElementById("firebaseConnectBtn")?.addEventListener("click", () => {
+      const emailInput = document.getElementById("fb-email-input");
+      if (emailInput && !emailInput.value && CQ_ADMIN_EMAIL && !CQ_ADMIN_EMAIL.includes("YOUR_ADMIN_EMAIL")) {
+        emailInput.value = CQ_ADMIN_EMAIL;
+      }
+      const modal = document.getElementById("firebase-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    });
+
+    window.closeFirebaseModal = function () {
+      const modal = document.getElementById("firebase-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    };
+
+    window.loginFirebaseAdmin = async function () {
+      if (!isFirebaseReady || !fbAuth) {
+        showBanner("Firebase কনফিগ এখনো সম্পূর্ণ সেট করা হয়নি।", "warn");
+        return;
+      }
+      const email = (document.getElementById("fb-email-input")?.value || "").trim();
+      const password = document.getElementById("fb-password-input")?.value || "";
+      if (!email || !password) {
+        showBanner("ইমেইল ও পাসওয়ার্ড দিন।", "warn");
+        return;
+      }
+      try {
+        await signInWithEmailAndPassword(fbAuth, email, password);
+        closeFirebaseModal();
+      } catch (err) {
+        showBanner(`লগইন ব্যর্থ হয়েছে: ${err.message}`, "error");
+      }
+    };
+
+    window.logoutFirebaseAdmin = async function () {
+      if (!isFirebaseReady || !fbAuth) return;
+      try {
+        await signOut(fbAuth);
+        closeFirebaseModal();
+        showBanner("Firebase থেকে লগআউট করা হয়েছে।", "info");
+      } catch (err) {
+        showBanner(`লগআউট করতে সমস্যা হয়েছে: ${err.message}`, "error");
+      }
+    };
+
+    // Initial boot
+    loadLocalState();
+    toggleCQFields();
+    renderQuestionBank();
+    renderPaperPreview();
+  </script>
+</body>
+</html>
