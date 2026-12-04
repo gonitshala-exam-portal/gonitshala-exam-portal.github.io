@@ -54,6 +54,9 @@
         <h1 class="text-xl font-bold tracking-wide">GonitShala Exam Portal</h1>
       </div>
       <div class="flex items-center gap-2">
+        <span id="db-connection-status" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200">
+          Not Connected
+        </span>
         <button type="button" onclick="promptTeacherLogin()" class="text-xs bg-indigo-800 hover:bg-indigo-900 text-white font-semibold px-3 py-1.5 rounded-lg transition">
           Teacher Admin
         </button>
@@ -383,6 +386,18 @@
   	      measurementId: "G-JJ0RWNLHR0"
     };
 
+    function setConnectionStatus(isConnected) {
+      const el = document.getElementById('db-connection-status');
+      if (!el) return;
+      if (isConnected) {
+        el.textContent = "Connected";
+        el.className = "text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-white";
+      } else {
+        el.textContent = "Not Connected";
+        el.className = "text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-600 text-white";
+      }
+    }
+    
     let db = null;
     let isCloudConnected = false;
 
@@ -395,7 +410,32 @@
     } catch (e) {
       console.warn("Firebase init failed.", e);
     }
+    
+    setConnectionStatus(isCloudConnected);
 
+    async function checkDbConnection() {
+      if (!isCloudConnected || !db || !navigator.onLine) {
+        setConnectionStatus(false);
+        return false;
+      }
+      try {
+        await db.collection("exam_settings").doc("config").get({ source: 'server' });
+        setConnectionStatus(true);
+        return true;
+      } catch (err) {
+        if (err && err.code === 'permission-denied') {
+          setConnectionStatus(true);
+          return true;
+        }
+        setConnectionStatus(false);
+        return false;
+      }
+    }
+
+    window.addEventListener('online', () => checkDbConnection());
+    window.addEventListener('offline', () => setConnectionStatus(false));
+
+    
     // Dynamic Admin Password State (Fallback: 'admin123')
     const DEFAULT_ADMIN_PASSWORD = "admin123";
     const ADMIN_PASSWORD_STORAGE_KEY = "nexus_dynamic_admin_password";
@@ -515,6 +555,7 @@
     window.onload = async function() {
       await loadDynamicAdminPassword();
       await loadSavedData();
+      await checkDbConnection();
       if (window.location.hash === '#admin') {
         promptTeacherLogin();
       }
@@ -585,6 +626,7 @@
     }
 
     async function manualRefreshAdmin() {
+      await checkDbConnection();
       await loadDynamicAdminPassword();
       await loadSavedData();
       syncResultsFromCloud();
