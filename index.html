@@ -178,6 +178,7 @@
           </button>
         </div>
         <div id="ocr-status" class="text-xs text-indigo-600 font-medium hidden"></div>
+        <div id="db-save-status" class="hidden text-xs font-semibold px-3 py-2 rounded-lg border"></div>
         <div>
           <h3 class="text-xs font-bold uppercase text-slate-400 mb-2">Saved Class Papers (Click to Load)</h3>
           <div id="question-sets-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
@@ -196,7 +197,10 @@
       <!-- Submissions Log (Ranked by Marks: 1st, 2nd, 3rd... & Contact at the Very End) -->
       <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
-          <h2 class="text-lg font-bold text-slate-900">4. Exam-wise Submissions & Ranking (Phone at End)</h2>
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">4. Exam-wise Submissions & Ranking (Phone at End)</h2>
+            <p id="results-sync-status" class="text-xs text-slate-500 mt-0.5"></p>
+          </div>
           <div class="flex items-center gap-2">
             <select id="filter-exam-select" onchange="syncResultsFromCloud()" class="border rounded-lg p-2 text-xs border-slate-300">
               <option value="ALL">All Exams</option>
@@ -377,13 +381,13 @@
 
   <script>
     const firebaseConfig = {
-          apiKey: "AIzaSyAKjLNhTdo4PIU1gOeITYkWvao5SUJRQ1M",
-  	      authDomain: "gonitshala-5a622.firebaseapp.com",
- 	        projectId: "gonitshala-5a622",
-  	      storageBucket: "gonitshala-5a622.firebasestorage.app",
-  	      messagingSenderId: "492965096585",
-  	      appId: "1:492965096585:web:42f96defa9182162ee2a58",
-  	      measurementId: "G-JJ0RWNLHR0"
+      apiKey: "AIzaSyAKjLNhTdo4PIU1gOeITYkWvao5SUJRQ1M",
+      authDomain: "gonitshala-5a622.firebaseapp.com",
+      projectId: "gonitshala-5a622",
+      storageBucket: "gonitshala-5a622.firebasestorage.app",
+      messagingSenderId: "492965096585",
+      appId: "1:492965096585:web:42f96defa9182162ee2a58",
+      measurementId: "G-JJ0RWNLHR0"
     };
 
     function setConnectionStatus(isConnected) {
@@ -397,20 +401,39 @@
         el.className = "text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-600 text-white";
       }
     }
-    
+
+    function setDbSaveStatus(storedInDb, message) {
+      const el = document.getElementById('db-save-status');
+      if (!el) return;
+      el.classList.remove('hidden');
+      if (storedInDb) {
+        el.className = "text-xs font-semibold px-3 py-2 rounded-lg border bg-emerald-50 text-emerald-800 border-emerald-200";
+        el.textContent = message || "Stored in database.";
+      } else {
+        el.className = "text-xs font-semibold px-3 py-2 rounded-lg border bg-red-50 text-red-800 border-red-200";
+        el.textContent = message || "Not stored in database (shown on site only).";
+      }
+    }
+
     let db = null;
     let isCloudConnected = false;
 
     try {
-      if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+      const hasConfig = Boolean(
+        firebaseConfig.apiKey &&
+        firebaseConfig.apiKey !== "YOUR_API_KEY" &&
+        firebaseConfig.projectId
+      );
+      if (hasConfig) {
         firebase.initializeApp(firebaseConfig);
         db = firebase.firestore();
         isCloudConnected = true;
       }
     } catch (e) {
       console.warn("Firebase init failed.", e);
+      isCloudConnected = false;
     }
-    
+
     setConnectionStatus(isCloudConnected);
 
     async function checkDbConnection() {
@@ -435,7 +458,6 @@
     window.addEventListener('online', () => checkDbConnection());
     window.addEventListener('offline', () => setConnectionStatus(false));
 
-    
     // Dynamic Admin Password State (Fallback: 'admin123')
     const DEFAULT_ADMIN_PASSWORD = "admin123";
     const ADMIN_PASSWORD_STORAGE_KEY = "nexus_dynamic_admin_password";
@@ -529,7 +551,6 @@
     }
 
     function showBanglaWarning(msg) {
-      // Teacher Admin Panel-এ এই রেস্ট্রিকশন বা সতর্কবার্তা প্রযোজ্য নয়
       if (isAdminLoggedIn || !isExamInProgress) return;
 
       const toast = document.getElementById('bangla-warning-toast');
@@ -754,16 +775,28 @@
       });
     }
 
-    function saveQuestions() {
+    async function saveQuestions() {
       const targetClass = document.getElementById('cfg-target-class').value.trim() || "default";
       localStorage.setItem('nexus_question_bank_' + targetClass, JSON.stringify(masterQuestions));
       renderTeacherQuestions();
-      if (isCloudConnected && db) {
-        db.collection("exam_settings").doc("questions_" + targetClass).set({ questions: masterQuestions }).catch(err => console.error(err));
+
+      if (!isCloudConnected || !db) {
+        setDbSaveStatus(false, "Not stored in database: database is not connected (shown on site / saved locally only).");
+        return false;
+      }
+
+      try {
+        await db.collection("exam_settings").doc("questions_" + targetClass).set({ questions: masterQuestions });
+        setDbSaveStatus(true, `Stored in database (questions_${targetClass}).`);
+        return true;
+      } catch (err) {
+        console.error("Error saving questions to DB:", err);
+        setDbSaveStatus(false, `Not stored in database: ${err.message || "Firestore write failed"}.`);
+        return false;
       }
     }
 
-    function saveCurrentAsNewSet() {
+    async function saveCurrentAsNewSet() {
       const setNameInput = document.getElementById('new-set-name');
       const setClassInput = document.getElementById('new-set-class');
       const setName = setNameInput.value.trim();
@@ -779,17 +812,33 @@
         questions: [...masterQuestions]
       };
       savedQuestionSets.push(newSet);
-      syncQuestionSetsToCloud();
+      const savedToDb = await syncQuestionSetsToCloud();
       renderQuestionSetsList();
       setNameInput.value = '';
       setClassInput.value = '';
-      alert(`Paper "${setName}" for Class ${targetClass} saved successfully!`);
+      alert(
+        savedToDb
+          ? `Paper "${setName}" for Class ${targetClass} saved to database!`
+          : `Paper "${setName}" shown on site, but NOT stored in database. Check status above.`
+      );
     }
 
-    function syncQuestionSetsToCloud() {
+    async function syncQuestionSetsToCloud() {
       localStorage.setItem('nexus_saved_sets', JSON.stringify(savedQuestionSets));
-      if (isCloudConnected && db) {
-        db.collection("exam_settings").doc("all_sets").set({ sets: savedQuestionSets }).catch(err => console.error(err));
+
+      if (!isCloudConnected || !db) {
+        setDbSaveStatus(false, "Not stored in database: database is not connected (shown on site / saved locally only).");
+        return false;
+      }
+
+      try {
+        await db.collection("exam_settings").doc("all_sets").set({ sets: savedQuestionSets });
+        setDbSaveStatus(true, "Stored in database (all_sets).");
+        return true;
+      } catch (err) {
+        console.error("Error saving sets to DB:", err);
+        setDbSaveStatus(false, `Not stored in database: ${err.message || "Firestore write failed"}.`);
+        return false;
       }
     }
 
@@ -818,7 +867,7 @@
       });
     }
 
-    function activateQuestionSet(setId) {
+    async function activateQuestionSet(setId) {
       const targetSet = savedQuestionSets.find(s => s.id === setId);
       if (targetSet) {
         masterQuestions = [...targetSet.questions];
@@ -835,7 +884,7 @@
         loadConfigForClass();
         masterQuestions = [...targetSet.questions];
         saveConfig();
-        saveQuestions();
+        await saveQuestions();
         alert(`Loaded paper: "${targetSet.name}" for Class ${targetSet.targetClass}!`);
       }
     }
@@ -891,35 +940,36 @@
       if (!cqLink) return;
       cqLink.classList.toggle('hidden', !visible);
     }
-    
-async function promptTeacherLogin() {
-  if (isExamInProgress) {
-    showBanglaWarning('পরীক্ষা চলাকালীন অ্যাডমিন প্যানেলে যাওয়া যাবে না!');
-    return;
-  }
-  const activeAdminPassword = await loadDynamicAdminPassword();
-  const pwd = prompt("Enter Teacher Password:");
-  if (pwd === activeAdminPassword) {
-    isAdminLoggedIn = true;
-    hideBanglaWarning();
-    document.getElementById('teacher-view').classList.remove('hidden');
-    document.getElementById('student-view').classList.add('hidden');
-    setCqGeneratorLinkVisible(true);
-    syncResultsFromCloud();
-  } else {
-    alert("Incorrect password!");
-    window.location.hash = '';
-    setCqGeneratorLinkVisible(false);
-  }
-}
 
-function logoutTeacher() {
-  isAdminLoggedIn = false;
-  window.location.hash = '';
-  setCqGeneratorLinkVisible(false);
-  document.getElementById('teacher-view').classList.add('hidden');
-  document.getElementById('student-view').classList.remove('hidden');
-}
+    async function promptTeacherLogin() {
+      if (isExamInProgress) {
+        showBanglaWarning('পরীক্ষা চলাকালীন অ্যাডমিন প্যানেলে যাওয়া যাবে না!');
+        return;
+      }
+      const activeAdminPassword = await loadDynamicAdminPassword();
+      const pwd = prompt("Enter Teacher Password:");
+      if (pwd === activeAdminPassword) {
+        isAdminLoggedIn = true;
+        hideBanglaWarning();
+        document.getElementById('teacher-view').classList.remove('hidden');
+        document.getElementById('student-view').classList.add('hidden');
+        setCqGeneratorLinkVisible(true);
+        syncResultsFromCloud();
+      } else {
+        alert("Incorrect password!");
+        window.location.hash = '';
+        setCqGeneratorLinkVisible(false);
+      }
+    }
+
+    function logoutTeacher() {
+      isAdminLoggedIn = false;
+      window.location.hash = '';
+      setCqGeneratorLinkVisible(false);
+      document.getElementById('teacher-view').classList.add('hidden');
+      document.getElementById('student-view').classList.remove('hidden');
+    }
+
     function renderTeacherQuestions() {
       const container = document.getElementById('question-list');
       container.innerHTML = '';
@@ -973,7 +1023,7 @@ function logoutTeacher() {
       document.getElementById('manual-q-modal').classList.add('hidden');
     }
 
-    function saveManualQuestion() {
+    async function saveManualQuestion() {
       const text = document.getElementById('m-q-text').value.trim();
       const optA = document.getElementById('m-opt-0').value.trim();
       const optB = document.getElementById('m-opt-1').value.trim();
@@ -1000,13 +1050,13 @@ function logoutTeacher() {
         masterQuestions.push(questionPayload);
       }
 
-      saveQuestions();
+      await saveQuestions();
       closeManualQuestionModal();
     }
 
-    function removeQuestion(idx) {
+    async function removeQuestion(idx) {
       masterQuestions.splice(idx, 1);
-      saveQuestions();
+      await saveQuestions();
     }
 
     async function handleFileUpload(event) {
@@ -1020,14 +1070,17 @@ function logoutTeacher() {
 
       if (ext === 'json') {
         const reader = new FileReader();
-        reader.onload = function(e) {
+        reader.onload = async function(e) {
           try {
             masterQuestions = JSON.parse(e.target.result);
-            saveQuestions();
-            statusEl.innerText = `Loaded ${masterQuestions.length} questions successfully!`;
-            setTimeout(() => statusEl.classList.add('hidden'), 3000);
+            const savedToDb = await saveQuestions();
+            statusEl.innerText = savedToDb
+              ? `Loaded ${masterQuestions.length} questions and stored in database!`
+              : `Loaded ${masterQuestions.length} questions on site (NOT stored in database).`;
+            setTimeout(() => statusEl.classList.add('hidden'), 4000);
           } catch(err) {
             alert("Invalid JSON format");
+            setDbSaveStatus(false, "Not stored in database: Invalid JSON format.");
             statusEl.classList.add('hidden');
           }
         };
@@ -1042,10 +1095,12 @@ function logoutTeacher() {
         ).then(({ data: { text } }) => {
           statusEl.innerText = `Image scanned. Processing text...`;
           console.log(text);
+          setDbSaveStatus(false, "Not stored in database: Image OCR text logged to console only (no questions parsed).");
           alert("Image text read successfully. Check console for output.");
           statusEl.classList.add('hidden');
         }).catch(err => {
           alert("OCR Error: " + err);
+          setDbSaveStatus(false, "Not stored in database: OCR error.");
           statusEl.classList.add('hidden');
         });
       }
@@ -1064,10 +1119,12 @@ function logoutTeacher() {
               fullText += pageText + "\n";
             }
             statusEl.innerText = `PDF read successfully! Total pages: ${pdf.numPages}`;
+            setDbSaveStatus(false, "Not stored in database: PDF text logged to console only (no questions parsed).");
             console.log(fullText);
-            setTimeout(() => statusEl.classList.add('hidden'), 3000);
+            setTimeout(() => statusEl.classList.add('hidden'), 4000);
           } catch (err) {
             alert("Error reading PDF: " + err.message);
+            setDbSaveStatus(false, "Not stored in database: Error reading PDF.");
             statusEl.classList.add('hidden');
           }
         };
@@ -1075,8 +1132,10 @@ function logoutTeacher() {
       }
       else {
         alert("Please upload a valid .json, .pdf, or image file.");
+        setDbSaveStatus(false, "Not stored in database: Unsupported file type.");
         statusEl.classList.add('hidden');
       }
+      event.target.value = '';
     }
 
     function shuffleArray(array) {
@@ -1317,21 +1376,21 @@ function logoutTeacher() {
         submittedAt: new Date().toLocaleString()
       };
 
+      const existing = JSON.parse(localStorage.getItem('nexus_exam_results') || '[]');
+      const existingIdx = existing.findIndex(r => r.examName === record.examName && normalizePhone(r.studentContact) === cleanContact);
+      if (existingIdx >= 0) {
+        existing[existingIdx] = record;
+      } else {
+        existing.push(record);
+      }
+      localStorage.setItem('nexus_exam_results', JSON.stringify(existing));
+
       if (isCloudConnected && db) {
         try {
           await db.collection("exam_results").doc(docId).set(record, { merge: true });
         } catch(err) {
-          console.error(err);
+          console.error("Failed to save result to cloud:", err);
         }
-      } else {
-        const existing = JSON.parse(localStorage.getItem('nexus_exam_results') || '[]');
-        const idx = existing.findIndex(r => r.examName === record.examName && normalizePhone(r.studentContact) === cleanContact);
-        if (idx >= 0) {
-          existing[idx] = record;
-        } else {
-          existing.push(record);
-        }
-        localStorage.setItem('nexus_exam_results', JSON.stringify(existing));
       }
 
       isExamInProgress = false;
@@ -1347,7 +1406,6 @@ function logoutTeacher() {
       badge.innerText = record.status;
       badge.className = `inline-block px-4 py-1.5 rounded-full font-bold text-sm ${isPassed ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`;
 
-      // ভুল উত্তর পর্যালোচনা সেট করা (ডিফল্টভাবে Minimized থাকবে)
       renderWrongAnswersReview(wrongDetails);
     }
 
@@ -1430,14 +1488,32 @@ function logoutTeacher() {
       }));
     }
 
+    function renderLocalResults(tbody, statusEl, filterExam, notePrefix) {
+      const localData = JSON.parse(localStorage.getItem('nexus_exam_results') || '[]');
+      const examNamesSet = new Set();
+      localData.forEach(d => { if (d.examName) examNamesSet.add(d.examName); });
+      const results = filterExam === 'ALL' ? localData : localData.filter(d => d.examName === filterExam);
+      updateExamFilterDropdown(examNamesSet, filterExam);
+      renderResultsTable(tbody, rankResultsByMarks(results));
+      if (statusEl) {
+        statusEl.className = "text-xs text-amber-700 font-medium mt-0.5";
+        statusEl.textContent = notePrefix || "Showing local browser results.";
+      }
+    }
+
     function syncResultsFromCloud() {
       const tbody = document.getElementById('results-table-body');
+      const statusEl = document.getElementById('results-sync-status');
       const filterExam = document.getElementById('filter-exam-select').value;
 
       if (isCloudConnected && db) {
+        if (statusEl) {
+          statusEl.className = "text-xs text-slate-500 mt-0.5";
+          statusEl.textContent = "Loading submissions from database...";
+        }
         db.collection("exam_results").get().then((snapshot) => {
-          let results = [];
-          let examNamesSet = new Set();
+          const results = [];
+          const examNamesSet = new Set();
           snapshot.forEach(doc => {
             const data = doc.data();
             if (data.examName) examNamesSet.add(data.examName);
@@ -1445,14 +1521,21 @@ function logoutTeacher() {
           });
           updateExamFilterDropdown(examNamesSet, filterExam);
           renderResultsTable(tbody, rankResultsByMarks(results));
+          if (statusEl) {
+            statusEl.className = "text-xs text-emerald-700 font-medium mt-0.5";
+            statusEl.textContent = `Loaded ${results.length} result(s) from database.`;
+          }
+        }).catch((err) => {
+          console.error("Error loading exam_results from Firestore:", err);
+          renderLocalResults(
+            tbody,
+            statusEl,
+            filterExam,
+            `Could not read exam_results from database (${err.message || "permission/network error"}). Showing local results if any.`
+          );
         });
       } else {
-        const localData = JSON.parse(localStorage.getItem('nexus_exam_results') || '[]');
-        let examNamesSet = new Set();
-        localData.forEach(d => { if (d.examName) examNamesSet.add(d.examName); });
-        let results = filterExam === 'ALL' ? localData : localData.filter(d => d.examName === filterExam);
-        updateExamFilterDropdown(examNamesSet, filterExam);
-        renderResultsTable(tbody, rankResultsByMarks(results));
+        renderLocalResults(tbody, statusEl, filterExam, "Database not connected — showing local results.");
       }
     }
 
@@ -1485,7 +1568,6 @@ function logoutTeacher() {
               ? "bg-orange-100 text-orange-800 font-bold"
               : "bg-slate-100 text-slate-700 font-semibold";
 
-        // কলাম ক্রম: Rank | Exam Name | Student Name | Class | Roll | Score | Percentage | Status | Contact (সবার শেষে)
         tr.innerHTML = `
           <td class="p-3"><span class="text-xs px-2.5 py-1 rounded-full ${rankBadgeStyle}">${data.rankLabel}</span></td>
           <td class="p-3 font-semibold text-indigo-600">${data.examName || '-'}</td>
