@@ -29,6 +29,9 @@
       -webkit-touch-callout: none;
     }
     @media print {
+      @page {
+        margin: 8mm;
+      }
       body * { visibility: hidden; }
       body.print-mode-questions #printable-questions,
       body.print-mode-questions #printable-questions * {
@@ -40,6 +43,7 @@
         left: 0;
         top: 0;
         width: 100%;
+        padding: 0 !important;
       }
       body.print-mode-results #printable-results,
       body.print-mode-results #printable-results * {
@@ -217,15 +221,15 @@
       <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-lg font-bold text-slate-900">5. Print Question Paper (School Name, Watermark & Font Scaling)</h2>
-            <p class="text-xs text-slate-500">স্কুলের নাম, ওয়াটারমার্ক এবং ফন্ট সাইজ অনুযায়ী স্বয়ংক্রিয় লাইন স্পেসিং দিয়ে প্রশ্নপত্র প্রিন্ট বা PDF সেভ করুন।</p>
+            <h2 class="text-lg font-bold text-slate-900">5. Print Question Paper (Single-Page Multi-Column & Ratio Spacing)</h2>
+            <p class="text-xs text-slate-500">স্কুলের নাম, ওয়াটারমার্ক, ফন্ট সাইজ অনুপাত, কলাম লেআউট এবং সিঙ্গেল-লাইন অপশন দিয়ে এক পেজে যত বেশি সম্ভব প্রশ্ন প্রিন্ট করুন।</p>
           </div>
           <button type="button" onclick="printQuestionPaper()" class="bg-indigo-600 text-white text-xs font-semibold px-4 py-2.5 rounded-lg hover:bg-indigo-700 transition">
             🖨️ Print Questions
           </button>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <div>
             <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">School Name</label>
             <input type="text" id="print-school-name" placeholder="e.g. GonitShala High School" oninput="updatePrintPreview()" class="w-full border rounded-lg p-2 text-sm border-slate-300">
@@ -236,16 +240,32 @@
           </div>
           <div>
             <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Font Size (px)</label>
-            <input type="number" id="print-font-size" value="15" min="10" max="32" step="1" oninput="updatePrintPreview()" class="w-full border rounded-lg p-2 text-sm border-slate-300">
+            <input type="number" id="print-font-size" value="12" min="8" max="28" step="0.5" oninput="updatePrintPreview()" class="w-full border rounded-lg p-2 text-sm border-slate-300">
           </div>
           <div>
-            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Line Spacing Multiplier</label>
-            <input type="number" id="print-line-spacing" value="1.6" min="1.1" max="2.8" step="0.1" oninput="updatePrintPreview()" class="w-full border rounded-lg p-2 text-sm border-slate-300">
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Line Spacing Ratio (× Font Size)</label>
+            <input type="number" id="print-line-spacing" value="1.35" min="1.05" max="2.5" step="0.05" oninput="updatePrintPreview()" class="w-full border rounded-lg p-2 text-sm border-slate-300">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Columns (Single Page Density)</label>
+            <select id="print-columns" onchange="updatePrintPreview()" class="w-full border rounded-lg p-2 text-sm border-slate-300 bg-white">
+              <option value="1">1 Column</option>
+              <option value="2" selected>2 Columns (Compact Single Page)</option>
+              <option value="3">3 Columns (Max Single Page)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Options Layout</label>
+            <select id="print-option-layout" onchange="updatePrintPreview()" class="w-full border rounded-lg p-2 text-sm border-slate-300 bg-white">
+              <option value="single-line" selected>Single Line (সব অপশন এক লাইনে)</option>
+              <option value="two-per-line">2 Options per Line</option>
+              <option value="stack">1 Option per Line</option>
+            </select>
           </div>
         </div>
 
         <p id="print-spacing-readout" class="text-xs font-medium text-indigo-700 bg-indigo-50 px-3 py-2 rounded-lg">
-          Calculated Line Height: 24.0px (15px × 1.6)
+          Line Height: 16.2px (12px × 1.35) | Columns: 2 | Options: Single Line
         </p>
       </div>
 
@@ -399,15 +419,15 @@
     </section>
 
     <!-- PRINTABLE QUESTION PAPER SHEET -->
-    <div id="printable-questions" class="hidden bg-white text-slate-900 p-8 relative overflow-hidden">
+    <div id="printable-questions" class="hidden bg-white text-slate-900 p-6 relative overflow-hidden">
       <div id="print-watermark-layer" class="pointer-events-none select-none fixed inset-0 flex items-center justify-center opacity-10 z-0 hidden">
         <span id="print-watermark-label" class="text-6xl font-extrabold tracking-widest text-slate-800 -rotate-30 whitespace-nowrap"></span>
       </div>
 
-      <div class="relative z-10 space-y-6">
-        <div class="text-center border-b-2 border-slate-800 pb-3 space-y-1">
-          <h2 id="print-sheet-school" class="text-xl font-extrabold text-slate-900"></h2>
-          <h3 id="print-sheet-title" class="text-base font-bold text-slate-700"></h3>
+      <div class="relative z-10 space-y-3">
+        <div class="text-center border-b border-slate-800 pb-2 space-y-0.5">
+          <h2 id="print-sheet-school" class="text-lg font-extrabold text-slate-900"></h2>
+          <h3 id="print-sheet-title" class="text-sm font-bold text-slate-700"></h3>
           <p id="print-sheet-meta" class="text-xs text-slate-600"></p>
         </div>
 
@@ -1340,23 +1360,66 @@
     }
 
     function getDynamicTypography() {
-      const fontSizeInput = parseFloat(document.getElementById('print-font-size')?.value || '15');
-      const ratioInput = parseFloat(document.getElementById('print-line-spacing')?.value || '1.6');
+      const fontSizeInput = parseFloat(document.getElementById('print-font-size')?.value || '12');
+      const ratioInput = parseFloat(document.getElementById('print-line-spacing')?.value || '1.35');
+      const colsInput = parseInt(document.getElementById('print-columns')?.value || '2', 10);
+      const optionLayout = document.getElementById('print-option-layout')?.value || 'single-line';
 
-      const fontSizePx = isNaN(fontSizeInput) ? 15 : Math.min(32, Math.max(10, fontSizeInput));
-      const lineRatio = isNaN(ratioInput) ? 1.6 : Math.min(2.8, Math.max(1.1, ratioInput));
-      const lineHeightPx = Number((fontSizePx * lineRatio).toFixed(1));
-      const questionGapPx = Math.round(lineHeightPx * 0.85);
-      const optionGapPx = Math.round(lineHeightPx * 0.35);
+      const fontSizePx = isNaN(fontSizeInput) ? 12 : Math.min(28, Math.max(8, fontSizeInput));
+      const lineRatio = isNaN(ratioInput) ? 1.35 : Math.min(2.5, Math.max(1.05, ratioInput));
+      const columns = [1, 2, 3].includes(colsInput) ? colsInput : 2;
+      const lineHeightPx = Number((fontSizePx * lineRatio).toFixed(2));
+      const questionGapPx = Math.max(3, Math.round(lineHeightPx * 0.45));
+      const optionGapPx = Math.max(1, Math.round(lineHeightPx * 0.15));
+      const columnGapPx = Math.max(12, Math.round(fontSizePx * 1.4));
 
-      return { fontSizePx, lineRatio, lineHeightPx, questionGapPx, optionGapPx };
+      return { fontSizePx, lineRatio, lineHeightPx, questionGapPx, optionGapPx, columns, columnGapPx, optionLayout };
+    }
+
+    function renderFormattedOptions(opts, typo) {
+      const labels = ['ক', 'খ', 'গ', 'ঘ'];
+      const items = opts.map((opt, optIdx) => ({
+        label: labels[optIdx] || `${optIdx + 1}`,
+        text: String(opt ?? '')
+      }));
+
+      if (typo.optionLayout === 'single-line') {
+        return `
+          <div style="display:flex;flex-wrap:wrap;gap:${Math.max(4, Math.round(typo.fontSizePx * 0.5))}px ${Math.max(8, Math.round(typo.fontSizePx * 1.1))}px;font-size:${typo.fontSizePx}px;line-height:${typo.lineHeightPx}px;margin-top:${typo.optionGapPx}px;padding-left:${Math.round(typo.fontSizePx * 0.8)}px;">
+            ${items.map(it => `<span style="white-space:nowrap;">${it.label}. ${it.text}</span>`).join('')}
+          </div>
+        `;
+      }
+
+      if (typo.optionLayout === 'two-per-line') {
+        return `
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:${typo.optionGapPx}px ${Math.max(8, Math.round(typo.fontSizePx * 0.9))}px;font-size:${typo.fontSizePx}px;line-height:${typo.lineHeightPx}px;margin-top:${typo.optionGapPx}px;padding-left:${Math.round(typo.fontSizePx * 0.8)}px;">
+            ${items.map(it => `<div>${it.label}. ${it.text}</div>`).join('')}
+          </div>
+        `;
+      }
+
+      return `
+        <div style="margin-top:${typo.optionGapPx}px;padding-left:${Math.round(typo.fontSizePx * 0.8)}px;">
+          ${items.map(it => `
+            <div style="font-size:${typo.fontSizePx}px;line-height:${typo.lineHeightPx}px;margin-top:${typo.optionGapPx}px;">
+              ${it.label}. ${it.text}
+            </div>
+          `).join('')}
+        </div>
+      `;
     }
 
     function updatePrintPreview() {
       const typo = getDynamicTypography();
       const readoutEl = document.getElementById('print-spacing-readout');
       if (readoutEl) {
-        readoutEl.textContent = `Calculated Line Height: ${typo.lineHeightPx}px (${typo.fontSizePx}px × ${typo.lineRatio})`;
+        const layoutName = typo.optionLayout === 'single-line'
+          ? 'Single Line'
+          : typo.optionLayout === 'two-per-line'
+            ? '2 per Line'
+            : 'Stacked';
+        readoutEl.textContent = `Line Height: ${typo.lineHeightPx}px (${typo.fontSizePx}px × ${typo.lineRatio}) | Columns: ${typo.columns} | Options: ${layoutName}`;
       }
 
       const schoolName = (document.getElementById('print-school-name')?.value || '').trim();
@@ -1397,25 +1460,23 @@
       if (!bodyEl) return;
 
       if (!masterQuestions.length) {
+        bodyEl.style.columnCount = '1';
         bodyEl.innerHTML = `<p style="font-size:${typo.fontSizePx}px;line-height:${typo.lineHeightPx}px;">No questions available to print.</p>`;
         return;
       }
 
-      const optionLabels = ['ক', 'খ', 'গ', 'ঘ'];
+      bodyEl.style.columnCount = String(typo.columns);
+      bodyEl.style.columnGap = `${typo.columnGapPx}px`;
+      bodyEl.style.columnRule = typo.columns > 1 ? '1px solid #cbd5e1' : 'none';
+
       bodyEl.innerHTML = masterQuestions.map((q, idx) => {
         const opts = Array.isArray(q.options) ? q.options : [];
-        const optsHtml = opts.map((opt, optIdx) => `
-          <div style="font-size:${typo.fontSizePx}px;line-height:${typo.lineHeightPx}px;margin-top:${typo.optionGapPx}px;padding-left:16px;">
-            ${optionLabels[optIdx] || (optIdx + 1)}. ${opt}
-          </div>
-        `).join('');
-
         return `
-          <div style="margin-bottom:${typo.questionGapPx}px;break-inside:avoid;">
+          <div style="margin-bottom:${typo.questionGapPx}px;break-inside:avoid;page-break-inside:avoid;">
             <div style="font-size:${typo.fontSizePx}px;line-height:${typo.lineHeightPx}px;font-weight:700;">
               ${idx + 1}. ${q.text}
             </div>
-            ${optsHtml}
+            ${renderFormattedOptions(opts, typo)}
           </div>
         `;
       }).join('');
