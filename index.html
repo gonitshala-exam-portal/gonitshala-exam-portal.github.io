@@ -30,8 +30,27 @@
     }
     @media print {
       body * { visibility: hidden; }
-      #printable-results, #printable-results * { visibility: visible; }
-      #printable-results { position: absolute; left: 0; top: 0; width: 100%; }
+      body.print-mode-questions #printable-questions,
+      body.print-mode-questions #printable-questions * {
+        visibility: visible;
+      }
+      body.print-mode-questions #printable-questions {
+        display: block !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+      }
+      body.print-mode-results #printable-results,
+      body.print-mode-results #printable-results * {
+        visibility: visible;
+      }
+      body.print-mode-results #printable-results {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+      }
     }
   </style>
 </head>
@@ -194,11 +213,47 @@
         </button>
       </div>
 
+      <!-- Print Question Paper Controls -->
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">5. Print Question Paper (School Name, Watermark & Font Scaling)</h2>
+            <p class="text-xs text-slate-500">স্কুলের নাম, ওয়াটারমার্ক এবং ফন্ট সাইজ অনুযায়ী স্বয়ংক্রিয় লাইন স্পেসিং দিয়ে প্রশ্নপত্র প্রিন্ট বা PDF সেভ করুন।</p>
+          </div>
+          <button type="button" onclick="printQuestionPaper()" class="bg-indigo-600 text-white text-xs font-semibold px-4 py-2.5 rounded-lg hover:bg-indigo-700 transition">
+            🖨️ Print Questions
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">School Name</label>
+            <input type="text" id="print-school-name" placeholder="e.g. GonitShala High School" oninput="updatePrintPreview()" class="w-full border rounded-lg p-2 text-sm border-slate-300">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Watermark Text</label>
+            <input type="text" id="print-watermark-text" placeholder="e.g. GONITSHALA" oninput="updatePrintPreview()" class="w-full border rounded-lg p-2 text-sm border-slate-300">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Font Size (px)</label>
+            <input type="number" id="print-font-size" value="15" min="10" max="32" step="1" oninput="updatePrintPreview()" class="w-full border rounded-lg p-2 text-sm border-slate-300">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Line Spacing Multiplier</label>
+            <input type="number" id="print-line-spacing" value="1.6" min="1.1" max="2.8" step="0.1" oninput="updatePrintPreview()" class="w-full border rounded-lg p-2 text-sm border-slate-300">
+          </div>
+        </div>
+
+        <p id="print-spacing-readout" class="text-xs font-medium text-indigo-700 bg-indigo-50 px-3 py-2 rounded-lg">
+          Calculated Line Height: 24.0px (15px × 1.6)
+        </p>
+      </div>
+
       <!-- Submissions Log (Ranked by Marks: 1st, 2nd, 3rd... & Contact at the Very End) -->
       <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
           <div>
-            <h2 class="text-lg font-bold text-slate-900">4. Exam-wise Submissions & Ranking (Phone at End)</h2>
+            <h2 class="text-lg font-bold text-slate-900">6. Exam-wise Submissions & Ranking (Phone at End)</h2>
             <p id="results-sync-status" class="text-xs text-slate-500 mt-0.5"></p>
           </div>
           <div class="flex items-center gap-2">
@@ -343,6 +398,23 @@
       </div>
     </section>
 
+    <!-- PRINTABLE QUESTION PAPER SHEET -->
+    <div id="printable-questions" class="hidden bg-white text-slate-900 p-8 relative overflow-hidden">
+      <div id="print-watermark-layer" class="pointer-events-none select-none fixed inset-0 flex items-center justify-center opacity-10 z-0 hidden">
+        <span id="print-watermark-label" class="text-6xl font-extrabold tracking-widest text-slate-800 -rotate-30 whitespace-nowrap"></span>
+      </div>
+
+      <div class="relative z-10 space-y-6">
+        <div class="text-center border-b-2 border-slate-800 pb-3 space-y-1">
+          <h2 id="print-sheet-school" class="text-xl font-extrabold text-slate-900"></h2>
+          <h3 id="print-sheet-title" class="text-base font-bold text-slate-700"></h3>
+          <p id="print-sheet-meta" class="text-xs text-slate-600"></p>
+        </div>
+
+        <div id="print-questions-body"></div>
+      </div>
+    </div>
+
   </main>
 
   <!-- MANUAL ADD / UPDATE QUESTION MODAL -->
@@ -389,6 +461,8 @@
       appId: "1:492965096585:web:42f96defa9182162ee2a58",
       measurementId: "G-JJ0RWNLHR0"
     };
+
+    const QUESTION_CHUNK_SIZE = 150;
 
     function setConnectionStatus(isConnected) {
       const el = document.getElementById('db-connection-status');
@@ -576,6 +650,7 @@
     window.onload = async function() {
       await loadDynamicAdminPassword();
       await loadSavedData();
+      updatePrintPreview();
       await checkDbConnection();
       if (window.location.hash === '#admin') {
         promptTeacherLogin();
@@ -650,11 +725,36 @@
       await checkDbConnection();
       await loadDynamicAdminPassword();
       await loadSavedData();
+      updatePrintPreview();
       syncResultsFromCloud();
       alert("Admin panel data refreshed successfully!");
     }
 
-    function loadConfigForClass() {
+    async function fetchCloudQuestionsForClass(targetClass) {
+      if (!isCloudConnected || !db) return null;
+      const cleanClass = String(targetClass || 'default').trim();
+      const metaSnap = await db.collection("exam_settings").doc("questions_" + cleanClass).get();
+
+      if (metaSnap.exists) {
+        const metaData = metaSnap.data();
+        if (typeof metaData.chunkCount === 'number' && metaData.chunkCount > 0) {
+          const combined = [];
+          for (let i = 0; i < metaData.chunkCount; i++) {
+            const chunkSnap = await db.collection("exam_settings").doc(`${cleanClass}_qchunk_${i}`).get();
+            if (chunkSnap.exists && Array.isArray(chunkSnap.data().questions)) {
+              combined.push(...chunkSnap.data().questions);
+            }
+          }
+          return combined;
+        }
+        if (Array.isArray(metaData.questions)) {
+          return metaData.questions;
+        }
+      }
+      return null;
+    }
+
+    async function loadConfigForClass() {
       const targetClass = document.getElementById('cfg-target-class').value.trim() || "default";
       document.getElementById('preview-class-label').innerText = "Class " + targetClass;
 
@@ -678,6 +778,21 @@
         masterQuestions = [];
       }
       renderTeacherQuestions();
+
+      if (isCloudConnected && db) {
+        try {
+          const cloudQuestions = await fetchCloudQuestionsForClass(targetClass);
+          if (Array.isArray(cloudQuestions) && cloudQuestions.length > 0) {
+            masterQuestions = cloudQuestions;
+            try {
+              localStorage.setItem('nexus_question_bank_' + targetClass, JSON.stringify(masterQuestions));
+            } catch (e) {}
+            renderTeacherQuestions();
+          }
+        } catch (err) {
+          console.warn("Could not load class questions from cloud:", err);
+        }
+      }
     }
 
     function saveConfig() {
@@ -697,6 +812,7 @@
       if (isCloudConnected && db) {
         db.collection("exam_settings").doc("config_" + targetClass).set(config, { merge: true }).catch(err => console.error(err));
       }
+      updatePrintPreview();
     }
 
     function addWhitelistNumber() {
@@ -766,7 +882,7 @@
             <button type="button" onclick="toggleStudentRetake('${cleanContact}')" class="bg-indigo-50 text-indigo-600 font-semibold px-2.5 py-1 rounded hover:bg-indigo-100 transition">
               Toggle Retake
             </button>
-            <button type="button" onclick="removeWhitelistStudent('${cleanContact}')" class="bg-red-50 text-red-600 font-bold px-2 py-1 rounded hover:bg-red-100 transition">
+            <button type="button" onclick="removeWhitelistStudent('${cleanContact}')" class="bg-red-50 text-red-600 font-bold px-2.5 py-1 rounded hover:bg-red-100 transition">
               Remove
             </button>
           </div>
@@ -777,7 +893,11 @@
 
     async function saveQuestions() {
       const targetClass = document.getElementById('cfg-target-class').value.trim() || "default";
-      localStorage.setItem('nexus_question_bank_' + targetClass, JSON.stringify(masterQuestions));
+      try {
+        localStorage.setItem('nexus_question_bank_' + targetClass, JSON.stringify(masterQuestions));
+      } catch (e) {
+        console.warn("localStorage quota exceeded for question bank:", e);
+      }
       renderTeacherQuestions();
 
       if (!isCloudConnected || !db) {
@@ -786,8 +906,39 @@
       }
 
       try {
-        await db.collection("exam_settings").doc("questions_" + targetClass).set({ questions: masterQuestions });
-        setDbSaveStatus(true, `Stored in database (questions_${targetClass}).`);
+        const chunks = [];
+        for (let i = 0; i < masterQuestions.length; i += QUESTION_CHUNK_SIZE) {
+          chunks.push(masterQuestions.slice(i, i + QUESTION_CHUNK_SIZE));
+        }
+
+        const previousMeta = await db.collection("exam_settings").doc("questions_" + targetClass).get();
+        const prevChunkCount = previousMeta.exists && typeof previousMeta.data().chunkCount === 'number'
+          ? previousMeta.data().chunkCount
+          : 0;
+
+        for (let i = 0; i < chunks.length; i++) {
+          await db.collection("exam_settings").doc(`${targetClass}_qchunk_${i}`).set({
+            targetClass: targetClass,
+            chunkIndex: i,
+            questions: chunks[i]
+          });
+        }
+
+        for (let i = chunks.length; i < prevChunkCount; i++) {
+          await db.collection("exam_settings").doc(`${targetClass}_qchunk_${i}`).delete().catch(() => {});
+        }
+
+        await db.collection("exam_settings").doc("questions_" + targetClass).set({
+          targetClass: targetClass,
+          chunkCount: chunks.length,
+          totalQuestions: masterQuestions.length,
+          updatedAt: new Date().toISOString()
+        });
+
+        setDbSaveStatus(
+          true,
+          `Stored ${masterQuestions.length} question(s) in database across ${chunks.length} chunk(s) for Class ${targetClass}.`
+        );
         return true;
       } catch (err) {
         console.error("Error saving questions to DB:", err);
@@ -812,7 +963,7 @@
         questions: [...masterQuestions]
       };
       savedQuestionSets.push(newSet);
-      const savedToDb = await syncQuestionSetsToCloud();
+      const savedToDb = await saveSingleQuestionSetToCloud(newSet);
       renderQuestionSetsList();
       setNameInput.value = '';
       setClassInput.value = '';
@@ -823,8 +974,12 @@
       );
     }
 
-    async function syncQuestionSetsToCloud() {
-      localStorage.setItem('nexus_saved_sets', JSON.stringify(savedQuestionSets));
+    async function saveSingleQuestionSetToCloud(setObj) {
+      try {
+        localStorage.setItem('nexus_saved_sets', JSON.stringify(savedQuestionSets));
+      } catch (e) {
+        console.warn("localStorage quota exceeded for saved sets:", e);
+      }
 
       if (!isCloudConnected || !db) {
         setDbSaveStatus(false, "Not stored in database: database is not connected (shown on site / saved locally only).");
@@ -832,11 +987,17 @@
       }
 
       try {
-        await db.collection("exam_settings").doc("all_sets").set({ sets: savedQuestionSets });
-        setDbSaveStatus(true, "Stored in database (all_sets).");
+        await db.collection("question_sets").doc(setObj.id).set({
+          id: setObj.id,
+          name: setObj.name,
+          targetClass: setObj.targetClass,
+          questions: setObj.questions,
+          updatedAt: new Date().toISOString()
+        });
+        setDbSaveStatus(true, `Stored paper "${setObj.name}" (${setObj.questions.length} questions) in database.`);
         return true;
       } catch (err) {
-        console.error("Error saving sets to DB:", err);
+        console.error("Error saving question set to DB:", err);
         setDbSaveStatus(false, `Not stored in database: ${err.message || "Firestore write failed"}.`);
         return false;
       }
@@ -856,7 +1017,7 @@
           <div>
             <span class="font-bold text-sm text-slate-800 block truncate">${set.name}</span>
             <span class="text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded font-medium inline-block my-1">Class: ${set.targetClass || 'All'}</span>
-            <span class="text-xs text-slate-500 block">${set.questions.length} Questions</span>
+            <span class="text-xs text-slate-500 block">${(set.questions || []).length} Questions</span>
           </div>
           <div class="flex gap-2 pt-1">
             <button type="button" onclick="activateQuestionSet('${set.id}')" class="flex-1 bg-indigo-600 text-white text-xs font-semibold py-1.5 rounded hover:bg-indigo-700">Load</button>
@@ -870,7 +1031,7 @@
     async function activateQuestionSet(setId) {
       const targetSet = savedQuestionSets.find(s => s.id === setId);
       if (targetSet) {
-        masterQuestions = [...targetSet.questions];
+        masterQuestions = [...(targetSet.questions || [])];
         document.getElementById('cfg-target-class').value = targetSet.targetClass || "";
         document.getElementById('cfg-title').value = targetSet.name;
 
@@ -881,24 +1042,34 @@
           if (clsCfg.passmark) document.getElementById('cfg-passmark').value = clsCfg.passmark;
         }
 
-        loadConfigForClass();
-        masterQuestions = [...targetSet.questions];
+        document.getElementById('preview-class-label').innerText = "Class " + (targetSet.targetClass || "default");
         saveConfig();
         await saveQuestions();
         alert(`Loaded paper: "${targetSet.name}" for Class ${targetSet.targetClass}!`);
       }
     }
 
-    function deleteQuestionSet(setId) {
+    async function deleteQuestionSet(setId) {
       if (confirm("Delete this saved paper?")) {
         savedQuestionSets = savedQuestionSets.filter(s => s.id !== setId);
-        syncQuestionSetsToCloud();
+        try {
+          localStorage.setItem('nexus_saved_sets', JSON.stringify(savedQuestionSets));
+        } catch (e) {}
+        if (isCloudConnected && db) {
+          try {
+            await db.collection("question_sets").doc(setId).delete();
+            setDbSaveStatus(true, "Deleted paper from database.");
+          } catch (err) {
+            console.error("Failed to delete paper from DB:", err);
+            setDbSaveStatus(false, `Not deleted from database: ${err.message || "Firestore delete failed"}.`);
+          }
+        }
         renderQuestionSetsList();
       }
     }
 
     async function loadSavedData() {
-      loadConfigForClass();
+      await loadConfigForClass();
 
       const localWhitelist = localStorage.getItem('nexus_whitelist');
       if (localWhitelist) {
@@ -920,14 +1091,37 @@
           const docW = await db.collection("exam_settings").doc("config").get();
           if (docW.exists && docW.data().whitelistArray) {
             whitelistStudents = docW.data().whitelistArray.map(item => typeof item === 'string' ? { contact: normalizePhone(item), allowRetake: false } : { contact: normalizePhone(item.contact), allowRetake: !!item.allowRetake });
-            localStorage.setItem('nexus_whitelist', JSON.stringify(whitelistStudents));
+            try {
+              localStorage.setItem('nexus_whitelist', JSON.stringify(whitelistStudents));
+            } catch (e) {}
             renderWhitelistUI();
           }
 
-          const docSets = await db.collection("exam_settings").doc("all_sets").get();
-          if (docSets.exists && docSets.data().sets) {
-            savedQuestionSets = docSets.data().sets;
+          const setsSnap = await db.collection("question_sets").get();
+          if (!setsSnap.empty) {
+            const cloudSets = [];
+            setsSnap.forEach(doc => {
+              const d = doc.data();
+              if (d && d.name) {
+                cloudSets.push({
+                  id: d.id || doc.id,
+                  name: d.name,
+                  targetClass: d.targetClass || '',
+                  questions: Array.isArray(d.questions) ? d.questions : []
+                });
+              }
+            });
+            savedQuestionSets = cloudSets;
+            try {
+              localStorage.setItem('nexus_saved_sets', JSON.stringify(savedQuestionSets));
+            } catch (e) {}
             renderQuestionSetsList();
+          } else {
+            const docSets = await db.collection("exam_settings").doc("all_sets").get();
+            if (docSets.exists && Array.isArray(docSets.data().sets)) {
+              savedQuestionSets = docSets.data().sets;
+              renderQuestionSetsList();
+            }
           }
         } catch(e) {
           console.warn("Cloud load fallback to local", e);
@@ -954,6 +1148,7 @@
         document.getElementById('teacher-view').classList.remove('hidden');
         document.getElementById('student-view').classList.add('hidden');
         setCqGeneratorLinkVisible(true);
+        updatePrintPreview();
         syncResultsFromCloud();
       } else {
         alert("Incorrect password!");
@@ -975,6 +1170,7 @@
       container.innerHTML = '';
       if (masterQuestions.length === 0) {
         container.innerHTML = `<p class="text-xs text-slate-400 p-2">No active questions loaded for this class.</p>`;
+        updatePrintPreview();
         return;
       }
       masterQuestions.forEach((q, idx) => {
@@ -989,6 +1185,7 @@
         `;
         container.appendChild(item);
       });
+      updatePrintPreview();
     }
 
     function openManualQuestionModal() {
@@ -1072,14 +1269,18 @@
         const reader = new FileReader();
         reader.onload = async function(e) {
           try {
-            masterQuestions = JSON.parse(e.target.result);
+            const parsed = JSON.parse(e.target.result);
+            if (!Array.isArray(parsed)) {
+              throw new Error("JSON root must be an array of questions.");
+            }
+            masterQuestions = parsed;
             const savedToDb = await saveQuestions();
             statusEl.innerText = savedToDb
               ? `Loaded ${masterQuestions.length} questions and stored in database!`
               : `Loaded ${masterQuestions.length} questions on site (NOT stored in database).`;
             setTimeout(() => statusEl.classList.add('hidden'), 4000);
           } catch(err) {
-            alert("Invalid JSON format");
+            alert("Invalid JSON format: " + err.message);
             setDbSaveStatus(false, "Not stored in database: Invalid JSON format.");
             statusEl.classList.add('hidden');
           }
@@ -1138,6 +1339,102 @@
       event.target.value = '';
     }
 
+    function getDynamicTypography() {
+      const fontSizeInput = parseFloat(document.getElementById('print-font-size')?.value || '15');
+      const ratioInput = parseFloat(document.getElementById('print-line-spacing')?.value || '1.6');
+
+      const fontSizePx = isNaN(fontSizeInput) ? 15 : Math.min(32, Math.max(10, fontSizeInput));
+      const lineRatio = isNaN(ratioInput) ? 1.6 : Math.min(2.8, Math.max(1.1, ratioInput));
+      const lineHeightPx = Number((fontSizePx * lineRatio).toFixed(1));
+      const questionGapPx = Math.round(lineHeightPx * 0.85);
+      const optionGapPx = Math.round(lineHeightPx * 0.35);
+
+      return { fontSizePx, lineRatio, lineHeightPx, questionGapPx, optionGapPx };
+    }
+
+    function updatePrintPreview() {
+      const typo = getDynamicTypography();
+      const readoutEl = document.getElementById('print-spacing-readout');
+      if (readoutEl) {
+        readoutEl.textContent = `Calculated Line Height: ${typo.lineHeightPx}px (${typo.fontSizePx}px × ${typo.lineRatio})`;
+      }
+
+      const schoolName = (document.getElementById('print-school-name')?.value || '').trim();
+      const watermarkText = (document.getElementById('print-watermark-text')?.value || '').trim();
+      const targetClass = (document.getElementById('cfg-target-class')?.value || '').trim();
+      const examTitle = (document.getElementById('cfg-title')?.value || 'Question Paper').trim();
+
+      const schoolEl = document.getElementById('print-sheet-school');
+      const titleEl = document.getElementById('print-sheet-title');
+      const metaEl = document.getElementById('print-sheet-meta');
+      const watermarkLayer = document.getElementById('print-watermark-layer');
+      const watermarkLabel = document.getElementById('print-watermark-label');
+      const bodyEl = document.getElementById('print-questions-body');
+
+      if (schoolEl) {
+        schoolEl.textContent = schoolName;
+        schoolEl.classList.toggle('hidden', !schoolName);
+      }
+      if (titleEl) {
+        titleEl.textContent = examTitle;
+      }
+      if (metaEl) {
+        metaEl.textContent = targetClass
+          ? `Class: ${targetClass} | Total Questions: ${masterQuestions.length}`
+          : `Total Questions: ${masterQuestions.length}`;
+      }
+
+      if (watermarkLayer && watermarkLabel) {
+        if (watermarkText) {
+          watermarkLabel.textContent = watermarkText;
+          watermarkLayer.classList.remove('hidden');
+        } else {
+          watermarkLabel.textContent = '';
+          watermarkLayer.classList.add('hidden');
+        }
+      }
+
+      if (!bodyEl) return;
+
+      if (!masterQuestions.length) {
+        bodyEl.innerHTML = `<p style="font-size:${typo.fontSizePx}px;line-height:${typo.lineHeightPx}px;">No questions available to print.</p>`;
+        return;
+      }
+
+      const optionLabels = ['ক', 'খ', 'গ', 'ঘ'];
+      bodyEl.innerHTML = masterQuestions.map((q, idx) => {
+        const opts = Array.isArray(q.options) ? q.options : [];
+        const optsHtml = opts.map((opt, optIdx) => `
+          <div style="font-size:${typo.fontSizePx}px;line-height:${typo.lineHeightPx}px;margin-top:${typo.optionGapPx}px;padding-left:16px;">
+            ${optionLabels[optIdx] || (optIdx + 1)}. ${opt}
+          </div>
+        `).join('');
+
+        return `
+          <div style="margin-bottom:${typo.questionGapPx}px;break-inside:avoid;">
+            <div style="font-size:${typo.fontSizePx}px;line-height:${typo.lineHeightPx}px;font-weight:700;">
+              ${idx + 1}. ${q.text}
+            </div>
+            ${optsHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function printQuestionPaper() {
+      if (!masterQuestions.length) {
+        alert("No questions available to print!");
+        return;
+      }
+      updatePrintPreview();
+      document.body.classList.remove('print-mode-results');
+      document.body.classList.add('print-mode-questions');
+      window.print();
+      setTimeout(() => {
+        document.body.classList.remove('print-mode-questions');
+      }, 500);
+    }
+
     function shuffleArray(array) {
       let arr = [...array];
       for (let i = arr.length - 1; i > 0; i--) {
@@ -1188,9 +1485,9 @@
             activeWhitelist = docCfg.data().whitelistArray.map(item => typeof item === 'string' ? { contact: normalizePhone(item), allowRetake: false } : { contact: normalizePhone(item.contact), allowRetake: !!item.allowRetake });
           }
 
-          const qDoc = await db.collection("exam_settings").doc("questions_" + studentClass).get();
-          if (qDoc.exists && qDoc.data().questions && qDoc.data().questions.length > 0) {
-            masterQuestions = qDoc.data().questions;
+          const cloudQuestions = await fetchCloudQuestionsForClass(studentClass);
+          if (Array.isArray(cloudQuestions) && cloudQuestions.length > 0) {
+            masterQuestions = cloudQuestions;
           }
         } catch(e) {}
       }
@@ -1383,7 +1680,9 @@
       } else {
         existing.push(record);
       }
-      localStorage.setItem('nexus_exam_results', JSON.stringify(existing));
+      try {
+        localStorage.setItem('nexus_exam_results', JSON.stringify(existing));
+      } catch (e) {}
 
       if (isCloudConnected && db) {
         try {
@@ -1584,7 +1883,12 @@
     }
 
     function downloadResultsPDF() {
+      document.body.classList.remove('print-mode-questions');
+      document.body.classList.add('print-mode-results');
       window.print();
+      setTimeout(() => {
+        document.body.classList.remove('print-mode-results');
+      }, 500);
     }
   </script>
 </body>
