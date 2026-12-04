@@ -420,8 +420,8 @@
 
     <!-- PRINTABLE QUESTION PAPER SHEET -->
     <div id="printable-questions" class="hidden bg-white text-slate-900 p-6 relative overflow-hidden">
-      <div id="print-watermark-layer" class="pointer-events-none select-none fixed inset-0 flex items-center justify-center opacity-10 z-0 hidden">
-        <span id="print-watermark-label" class="text-6xl font-extrabold tracking-widest text-slate-800 -rotate-30 whitespace-nowrap"></span>
+      <div id="print-watermark-layer" class="pointer-events-none select-none fixed inset-0 flex items-center justify-center z-0 hidden" style="overflow:hidden;">
+        <span id="print-watermark-label" style="display:inline-block;font-size:4rem;font-weight:800;letter-spacing:0.2em;color:rgba(15,23,42,0.09);transform:rotate(-35deg);white-space:nowrap;"></span>
       </div>
 
       <div class="relative z-10 space-y-3">
@@ -1450,6 +1450,7 @@
       if (watermarkLayer && watermarkLabel) {
         if (watermarkText) {
           watermarkLabel.textContent = watermarkText;
+          watermarkLabel.style.transform = 'rotate(-35deg)';
           watermarkLayer.classList.remove('hidden');
         } else {
           watermarkLabel.textContent = '';
