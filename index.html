@@ -168,18 +168,19 @@
         </div>
       </div>
 
-      <!-- CRUD Whitelist Manager & Retake Control -->
+      <!-- CRUD Whitelist Manager, Class Assignment & Retake Control -->
       <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
-        <h2 class="text-lg font-bold text-slate-900">2. Student Whitelist & Retake Control</h2>
+        <h2 class="text-lg font-bold text-slate-900">2. Student Whitelist, Class Assignment & Retake Control</h2>
         <div class="flex flex-col sm:flex-row gap-2">
-          <input type="text" id="new-whitelist-number" placeholder="Enter student phone number (e.g. 01711111111)" class="flex-1 border rounded-lg p-2 text-sm border-slate-300">
+          <input type="text" id="new-whitelist-number" placeholder="Student phone (e.g. 01711111111)" class="flex-1 border rounded-lg p-2 text-sm border-slate-300">
+          <input type="text" id="new-whitelist-class" placeholder="Assigned Class (e.g. 10)" class="w-full sm:w-44 border rounded-lg p-2 text-sm border-slate-300">
           <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 bg-slate-50 px-3 py-2 border rounded-lg">
             <input type="checkbox" id="new-allow-retake" class="w-4 h-4 text-indigo-600 rounded"> Allow Retake
           </label>
           <button type="button" onclick="addWhitelistNumber()" class="bg-indigo-600 text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-indigo-700">Add Student</button>
         </div>
         <div>
-          <h3 class="text-xs font-bold uppercase text-slate-400 mb-2">Authorized Numbers & Permissions</h3>
+          <h3 class="text-xs font-bold uppercase text-slate-400 mb-2">Authorized Numbers, Assigned Classes & Permissions</h3>
           <div id="whitelist-container" class="flex flex-col gap-2 max-h-48 overflow-y-auto p-2 border rounded-lg bg-slate-50"></div>
         </div>
       </div>
@@ -222,7 +223,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-lg font-bold text-slate-900">5. Print Question Paper (Single-Page Multi-Column & Ratio Spacing)</h2>
-            <p class="text-xs text-slate-500">স্কুলের নাম, ওয়াটারমার্ক, ফন্ট সাইজ অনুপাত, কলাম লেআউট এবং সিঙ্গেল-লাইন অপশন দিয়ে এক পেজে যত বেশি সম্ভব প্রশ্ন প্রিন্ট করুন।</p>
+            <p class="text-xs text-slate-500">স্কুলের নাম, ডায়াগোনাল ওয়াটারমার্ক, ফন্ট সাইজ অনুপাত, কলাম লেআউট এবং সিঙ্গেল-লাইন অপশন দিয়ে এক পেজে যত বেশি সম্ভব প্রশ্ন প্রিন্ট করুন।</p>
           </div>
           <button type="button" onclick="printQuestionPaper()" class="bg-indigo-600 text-white text-xs font-semibold px-4 py-2.5 rounded-lg hover:bg-indigo-700 transition">
             🖨️ Print Questions
@@ -644,6 +645,21 @@
       return String(phone || '').replace(/\D/g, '').trim();
     }
 
+    function normalizeClassValue(cls) {
+      return String(cls || '').trim().toLowerCase();
+    }
+
+    function normalizeWhitelistEntry(item) {
+      if (typeof item === 'string') {
+        return { contact: normalizePhone(item), assignedClass: '', allowRetake: false };
+      }
+      return {
+        contact: normalizePhone(item.contact),
+        assignedClass: String(item.assignedClass || '').trim(),
+        allowRetake: !!item.allowRetake
+      };
+    }
+
     function showBanglaWarning(msg) {
       if (isAdminLoggedIn || !isExamInProgress) return;
 
@@ -837,27 +853,48 @@
 
     function addWhitelistNumber() {
       const input = document.getElementById('new-whitelist-number');
+      const classInput = document.getElementById('new-whitelist-class');
       const allowRetakeChk = document.getElementById('new-allow-retake');
       const num = normalizePhone(input.value);
-      if (!num) return;
+      const assignedClass = (classInput.value || '').trim();
 
-      const existingIdx = whitelistStudents.findIndex(s => normalizePhone(s.contact) === num);
+      if (!num) return;
+      if (!assignedClass) {
+        alert("দয়া করে শিক্ষার্থীর নির্ধারিত Class উল্লেখ করুন (যেমন: 7, 8, 10)।");
+        return;
+      }
+
+      const existingIdx = whitelistStudents.findIndex(
+        s => normalizePhone(s.contact) === num &&
+             normalizeClassValue(s.assignedClass) === normalizeClassValue(assignedClass)
+      );
+
       if (existingIdx >= 0) {
         whitelistStudents[existingIdx].contact = num;
+        whitelistStudents[existingIdx].assignedClass = assignedClass;
         whitelistStudents[existingIdx].allowRetake = allowRetakeChk.checked;
       } else {
-        whitelistStudents.push({ contact: num, allowRetake: allowRetakeChk.checked });
+        whitelistStudents.push({
+          contact: num,
+          assignedClass: assignedClass,
+          allowRetake: allowRetakeChk.checked
+        });
       }
 
       syncWhitelistToCloud();
       renderWhitelistUI();
       input.value = '';
+      classInput.value = '';
       allowRetakeChk.checked = false;
     }
 
-    function toggleStudentRetake(num) {
+    function toggleStudentRetake(num, assignedClass) {
       const cleanNum = normalizePhone(num);
-      const student = whitelistStudents.find(s => normalizePhone(s.contact) === cleanNum);
+      const cleanCls = normalizeClassValue(assignedClass);
+      const student = whitelistStudents.find(
+        s => normalizePhone(s.contact) === cleanNum &&
+             normalizeClassValue(s.assignedClass) === cleanCls
+      );
       if (student) {
         student.allowRetake = !student.allowRetake;
         syncWhitelistToCloud();
@@ -865,9 +902,13 @@
       }
     }
 
-    function removeWhitelistStudent(num) {
+    function removeWhitelistStudent(num, assignedClass) {
       const cleanNum = normalizePhone(num);
-      whitelistStudents = whitelistStudents.filter(s => normalizePhone(s.contact) !== cleanNum);
+      const cleanCls = normalizeClassValue(assignedClass);
+      whitelistStudents = whitelistStudents.filter(
+        s => !(normalizePhone(s.contact) === cleanNum &&
+               normalizeClassValue(s.assignedClass) === cleanCls)
+      );
       syncWhitelistToCloud();
       renderWhitelistUI();
     }
@@ -887,22 +928,26 @@
         container.innerHTML = `<span class="text-xs text-slate-400 p-2">No whitelisted students added yet.</span>`;
         return;
       }
-      whitelistStudents.forEach(item => {
-        const cleanContact = normalizePhone(item.contact);
+      whitelistStudents.forEach(rawItem => {
+        const item = normalizeWhitelistEntry(rawItem);
+        const safeClassArg = item.assignedClass.replace(/'/g, "\\'");
         const row = document.createElement('div');
-        row.className = "flex items-center justify-between bg-white border border-slate-200 px-3 py-2 rounded-lg text-xs";
+        row.className = "flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 px-3 py-2 rounded-lg text-xs";
         row.innerHTML = `
-          <div class="flex items-center gap-3">
-            <span class="font-bold text-slate-800">${cleanContact}</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-bold text-slate-800">${item.contact}</span>
+            <span class="px-2 py-0.5 rounded font-semibold bg-indigo-100 text-indigo-800">
+              Class: ${item.assignedClass || 'All Classes'}
+            </span>
             <span class="px-2 py-0.5 rounded font-semibold ${item.allowRetake ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
               ${item.allowRetake ? 'Retake: Allowed' : 'Retake: Locked'}
             </span>
           </div>
           <div class="flex items-center gap-2">
-            <button type="button" onclick="toggleStudentRetake('${cleanContact}')" class="bg-indigo-50 text-indigo-600 font-semibold px-2.5 py-1 rounded hover:bg-indigo-100 transition">
+            <button type="button" onclick="toggleStudentRetake('${item.contact}', '${safeClassArg}')" class="bg-indigo-50 text-indigo-600 font-semibold px-2.5 py-1 rounded hover:bg-indigo-100 transition">
               Toggle Retake
             </button>
-            <button type="button" onclick="removeWhitelistStudent('${cleanContact}')" class="bg-red-50 text-red-600 font-bold px-2.5 py-1 rounded hover:bg-red-100 transition">
+            <button type="button" onclick="removeWhitelistStudent('${item.contact}', '${safeClassArg}')" class="bg-red-50 text-red-600 font-bold px-2.5 py-1 rounded hover:bg-red-100 transition">
               Remove
             </button>
           </div>
@@ -1095,7 +1140,7 @@
       if (localWhitelist) {
         try {
           const parsed = JSON.parse(localWhitelist);
-          whitelistStudents = parsed.map(item => typeof item === 'string' ? { contact: normalizePhone(item), allowRetake: false } : { contact: normalizePhone(item.contact), allowRetake: !!item.allowRetake });
+          whitelistStudents = parsed.map(normalizeWhitelistEntry);
         } catch(e) { whitelistStudents = []; }
       }
       renderWhitelistUI();
@@ -1110,7 +1155,7 @@
         try {
           const docW = await db.collection("exam_settings").doc("config").get();
           if (docW.exists && docW.data().whitelistArray) {
-            whitelistStudents = docW.data().whitelistArray.map(item => typeof item === 'string' ? { contact: normalizePhone(item), allowRetake: false } : { contact: normalizePhone(item.contact), allowRetake: !!item.allowRetake });
+            whitelistStudents = docW.data().whitelistArray.map(normalizeWhitelistEntry);
             try {
               localStorage.setItem('nexus_whitelist', JSON.stringify(whitelistStudents));
             } catch (e) {}
@@ -1517,7 +1562,7 @@
         return;
       }
 
-      let activeWhitelist = [...whitelistStudents];
+      let activeWhitelist = whitelistStudents.map(normalizeWhitelistEntry);
       let examTitle = "Exam";
       let examDuration = 10;
 
@@ -1544,7 +1589,7 @@
 
           const docCfg = await db.collection("exam_settings").doc("config").get();
           if (docCfg.exists && docCfg.data().whitelistArray) {
-            activeWhitelist = docCfg.data().whitelistArray.map(item => typeof item === 'string' ? { contact: normalizePhone(item), allowRetake: false } : { contact: normalizePhone(item.contact), allowRetake: !!item.allowRetake });
+            activeWhitelist = docCfg.data().whitelistArray.map(normalizeWhitelistEntry);
           }
 
           const cloudQuestions = await fetchCloudQuestionsForClass(studentClass);
@@ -1554,9 +1599,20 @@
         } catch(e) {}
       }
 
-      const studentRecord = activeWhitelist.find(s => normalizePhone(s.contact) === contact);
-      if (activeWhitelist.length > 0 && !studentRecord) {
+      const phoneRecords = activeWhitelist.filter(s => normalizePhone(s.contact) === contact);
+
+      if (activeWhitelist.length > 0 && phoneRecords.length === 0) {
         alert("প্রবেশাধিকার সংরক্ষিত: আপনার নম্বরটি অনুমোদিত নয়।");
+        return;
+      }
+
+      const studentRecord = phoneRecords.find(
+        s => !s.assignedClass || normalizeClassValue(s.assignedClass) === normalizeClassValue(studentClass)
+      );
+
+      if (activeWhitelist.length > 0 && !studentRecord) {
+        const allowedClasses = phoneRecords.map(r => r.assignedClass).filter(Boolean).join(', ');
+        alert(`প্রবেশাধিকার সংরক্ষিত: আপনার নম্বরটি শুধুমাত্র Class ${allowedClasses}-এর জন্য নির্ধারিত।`);
         return;
       }
 
